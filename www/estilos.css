@@ -1,0 +1,274 @@
+/* Barómetro de violencia política discursiva: estilos.
+   Identidad provisional: paleta y tipografía de 3iS.
+   Para cambiar la identidad basta con editar las variables de :root. */
+
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --color-titulo: #063B6D;      /* navy */
+  --color-subtitulo: #135879;   /* deep teal */
+  --color-enlace: #207685;      /* muted cyan */
+  --color-acento: #4CDBB0;      /* teal */
+  --color-linea: #E6E6E6;       /* soft gray */
+  --color-texto: #000000;
+  --color-texto-suave: #3D4650;
+  --color-fondo: #FFFFFF;
+
+  /* Un color por dimensión, para el perfil de los discursos */
+  --dim-r: #4CDBB0;
+  --dim-d: #41C0A6;
+  --dim-l: #207685;
+  --dim-g: #063B6D;
+
+  --fuente: "Montserrat", Arial, Helvetica, sans-serif;
+  --ancho: 1040px;
+  --ancho-lectura: 760px;
+}
+
+/* Base */
+body {
+  font-family: var(--fuente);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-texto);
+  background: var(--color-fondo);
+}
+p, li { text-align: left; }
+a, .enlace-accion { color: var(--color-enlace); }
+* { box-shadow: none !important; text-shadow: none !important; }
+
+h1, h2, h3, h4 { font-family: var(--fuente); }
+h1 { font-size: 30px; font-weight: 800; color: var(--color-titulo); margin: 0 0 16px; line-height: 1.2; }
+h2 { font-size: 21px; font-weight: 700; color: var(--color-titulo); margin: 36px 0 12px; }
+h3 { font-size: 17px; font-weight: 700; color: var(--color-subtitulo); margin: 0 0 8px; }
+
+/* Barra de navegación: fondo oscuro; el título separado de las secciones */
+.navbar {
+  background: var(--color-titulo) !important;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.navbar .navbar-brand {
+  padding: 16px 24px 16px 0;
+  margin-right: 24px;
+  border-right: 1px solid rgba(255, 255, 255, 0.25);
+}
+.navbar .marca {
+  font-weight: 800;
+  font-size: 17px;
+  color: #FFFFFF;
+  white-space: normal;
+}
+.navbar .nav-link {
+  font-weight: 600;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.78) !important;
+  border-bottom: 3px solid transparent;
+  padding: 20px 12px 17px !important;
+}
+.navbar .nav-link:hover { color: #FFFFFF !important; }
+.navbar .nav-link.active {
+  color: #FFFFFF !important;
+  border-bottom-color: var(--color-acento);
+}
+.navbar .navbar-toggler { border-color: rgba(255, 255, 255, 0.5); margin: 12px 0; }
+.navbar .navbar-toggler-icon { filter: invert(1); }
+
+/* Contenedores */
+.contenedor { max-width: var(--ancho); margin: 0 auto; padding: 0 20px; }
+.contenedor.estrecho { max-width: var(--ancho-lectura); }
+.contenedor.angosto { max-width: 440px; }
+.bloque { padding-top: 40px; padding-bottom: 24px; }
+.bloque > p { max-width: var(--ancho-lectura); }
+
+.entradilla {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--color-subtitulo);
+  max-width: var(--ancho-lectura);
+}
+.aviso {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-subtitulo);
+  margin: 0 0 28px;
+}
+.ayuda { font-size: 13px; color: var(--color-texto-suave); margin-top: -6px; }
+.respuesta { margin-top: 20px; font-weight: 600; color: var(--color-subtitulo); }
+
+/* Inicio: explicación a la izquierda, accesos a la derecha */
+.inicio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+.inicio-texto p { max-width: none; }
+.accesos-rotulo {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+  margin: 6px 0 12px;
+}
+
+/* Recuadros de acceso: todo el recuadro es clicable */
+a.acceso {
+  display: block;
+  text-decoration: none;
+  color: var(--color-texto);
+  border: 1px solid #C9D1D8;
+  border-radius: 6px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  background: var(--color-fondo);
+  transition: border-color 0.15s, background-color 0.15s;
+}
+a.acceso:hover, a.acceso:focus {
+  border-color: var(--color-titulo);
+  background: #F2FBF8;
+  text-decoration: none;
+  color: var(--color-texto);
+}
+.acceso-cuerpo { display: block; }
+.acceso-titulo {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-titulo);
+  margin-bottom: 4px;
+}
+.acceso-texto {
+  display: block;
+  font-size: 14px;
+  color: var(--color-texto-suave);
+  margin-bottom: 10px;
+}
+.acceso-llamado {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-enlace);
+}
+a.acceso:hover .acceso-llamado { text-decoration: underline; }
+
+/* Barómetro sin datos */
+.vacio { border-top: 1px solid var(--color-linea); padding-top: 8px; max-width: var(--ancho-lectura); }
+.vacio h2 { margin-top: 20px; }
+.vacio li { margin-bottom: 6px; }
+
+/* Formularios */
+.form-label, .control-label { font-weight: 600; font-size: 14px; color: var(--color-texto); }
+.form-control { border-radius: 4px; border-color: #B9C0C7; font-family: var(--fuente); }
+.form-control:focus { border-color: var(--color-enlace); }
+.entrada { padding-top: 20px; }
+.nav-pills .nav-link {
+  font-weight: 600;
+  color: var(--color-subtitulo);
+  border-radius: 4px;
+}
+.nav-pills .nav-link.active { background: var(--color-titulo); color: #FFFFFF; }
+
+.btn-principal {
+  background: var(--color-titulo);
+  border: 1px solid var(--color-titulo);
+  color: #FFFFFF;
+  font-weight: 700;
+  padding: 10px 28px;
+  border-radius: 4px;
+  margin-top: 8px;
+}
+.btn-principal:hover, .btn-principal:focus {
+  background: var(--color-subtitulo);
+  border-color: var(--color-subtitulo);
+  color: #FFFFFF;
+}
+
+/* Tablas */
+.tabla { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 12px; }
+.tabla th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--color-titulo);
+  border-bottom: 2px solid var(--color-titulo);
+  padding: 8px 10px;
+}
+.tabla td { padding: 10px; border-bottom: 1px solid var(--color-linea); vertical-align: top; }
+.num-centro { text-align: center; font-weight: 700; width: 90px; }
+
+.codigo {
+  display: inline-block;
+  min-width: 28px;
+  text-align: center;
+  font-weight: 800;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.dim-r { background: var(--dim-r); color: #000000; }
+.dim-d { background: var(--dim-d); color: #000000; }
+.dim-l { background: var(--dim-l); color: #FFFFFF; }
+.dim-g { background: var(--dim-g); color: #FFFFFF; }
+
+/* Metodología: temas con detalle desplegable */
+.tema { margin: 24px 0 8px; }
+.tema h3 { margin-bottom: 6px; }
+.desplegable { margin: 4px 0 20px; }
+.desplegable > summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-enlace);
+  padding: 2px 0;
+}
+.desplegable > summary::-webkit-details-marker { display: none; }
+.desplegable > summary::before { content: "Ver más +"; }
+.desplegable[open] > summary::before { content: "Ver menos −"; }
+.desplegable > summary:hover { text-decoration: underline; }
+.detalle {
+  border-left: 2px solid var(--color-linea);
+  padding: 8px 0 4px 18px;
+  margin-top: 8px;
+}
+.formula {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-titulo);
+  margin: 12px 0;
+}
+.leer-mas {
+  display: inline-block;
+  margin-top: 4px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.leer-mas:hover { text-decoration: underline; }
+
+/* Pie de página */
+.pie {
+  margin-top: 64px;
+  border-top: 1px solid var(--color-linea);
+  padding: 28px 0 40px;
+  font-size: 13px;
+  color: var(--color-texto-suave);
+}
+.pie p { margin: 0 0 4px; }
+.pie-titulo { font-weight: 700; color: var(--color-titulo); }
+
+/* Celular */
+@media (max-width: 760px) {
+  body { font-size: 15px; }
+  h1 { font-size: 24px; }
+  .entradilla { font-size: 16px; }
+  .inicio { grid-template-columns: 1fr; gap: 24px; }
+}
+
+/* Menú plegado (pantallas angostas) */
+@media (max-width: 991px) {
+  .navbar .navbar-brand { border-right: none; padding-right: 0; margin-right: 0; }
+  .navbar .nav-link { padding: 10px 0 !important; }
+  .bloque { padding-top: 24px; }
+  .navbar .marca { font-size: 15px; }
+}
