@@ -9,7 +9,7 @@ Plataforma del proyecto INO-EES-4376 de la Universidad Militar Nueva Granada. Es
 **Desde la terminal:**
 
 ```
-C:\Users\nande\entornos\barometro\Scripts\python.exe -m shiny run app.py --port 8000 --reload
+%USERPROFILE%\entornos\barometro\Scripts\python.exe -m shiny run app.py --port 8000 --reload
 ```
 
 Luego se abre http://127.0.0.1:8000 en el navegador. Con `--reload`, la página se actualiza sola cada vez que se guarda un cambio en el código.

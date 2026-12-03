@@ -3,7 +3,7 @@ REM Abre el Barometro en este computador.
 REM Doble clic en este archivo. Para cerrarlo, cierre esta ventana negra.
 
 cd /d "%~dp0"
-set PYTHON=C:\Users\nande\entornos\barometro\Scripts\python.exe
+set PYTHON=%USERPROFILE%\entornos\barometro\Scripts\python.exe
 
 if not exist "%PYTHON%" (
   echo No se encontro el entorno de Python del proyecto en:
