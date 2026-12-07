@@ -265,7 +265,7 @@ def _escala():
                     "no se codifica."
                 ),
                 ui.tags.li(
-                    "Una parte de los discursos la codifican dos personas por separado. Sus "
+                    "Cuando un discurso lo codifican dos o más personas por separado, sus "
                     "diferencias se resuelven en conjunto y se usa la puntuación acordada."
                 ),
             ),
@@ -406,12 +406,12 @@ def _confiabilidad():
     return [
         ui.tags.h2("Confiabilidad"),
         ui.tags.p(
-            "Una cuarta parte de los discursos la codifican dos personas por separado, "
-            "para medir qué tan consistente es la aplicación de la escala."
+            "Cuando un mismo discurso lo codifican dos o más personas por separado, se "
+            "mide qué tan consistente es la aplicación de la escala entre ellas."
         ),
         ver_mas(
             ui.tags.p(
-                "Para cada dimensión se reporta el porcentaje de discursos en que los dos "
+                "Para cada dimensión se reporta el porcentaje de discursos en que los "
                 "codificadores coinciden exactamente, el porcentaje en que difieren en un "
                 "punto o menos y el alfa de Krippendorff. Este coeficiente compara el "
                 "acuerdo observado con el que se obtendría al azar: vale 1 con acuerdo "
@@ -422,7 +422,7 @@ def _confiabilidad():
                 [
                     ("0,80 o más", "Confiabilidad adecuada"),
                     ("Entre 0,667 y 0,80", "Se reporta con advertencia de confiabilidad moderada"),
-                    ("Menos de 0,667", "Se revisan los criterios de la dimensión y se vuelve a codificar"),
+                    ("Menos de 0,667", "Se revisan los criterios de la dimensión antes de reportar sus resultados"),
                 ],
             ),
         ),
