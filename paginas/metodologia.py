@@ -41,6 +41,39 @@ DIMENSIONES = [
     ),
 ]
 
+# Qué significa cada nivel en cada dimensión (guía de codificación del equipo,
+# tabla 6 del documento técnico).
+DESCRIPTORES = {
+    "R": [
+        "No se observa negación del reconocimiento del adversario como actor político.",
+        "Cuestionamiento puntual sin negar claramente la condición de interlocutor.",
+        "Representación que reduce la legitimidad del adversario como competidor o interlocutor.",
+        "Negación marcada de legitimidad política o de participación.",
+        "Construcción sistemática del otro como ilegítimo o no merecedor de participación.",
+    ],
+    "D": [
+        "No se observan prácticas que afecten las condiciones deliberativas.",
+        "Recurso limitado que dificulta parcialmente el intercambio.",
+        "Descalificación o cierre parcial del debate que desplaza argumentos.",
+        "Descalificación intensa del disenso o exclusión de la deliberación.",
+        "Ataque estructurante a la deliberación y al reconocimiento del pluralismo.",
+    ],
+    "L": [
+        "No se observa erosión discursiva de la legitimidad institucional o de las reglas.",
+        "Cuestionamiento acotado de una actuación o decisión institucional.",
+        "Atribución de ilegitimidad institucional con potencial erosivo.",
+        "Deslegitimación amplia de instituciones o reglas democráticas.",
+        "Deslegitimación intensa y generalizada de instituciones o reglas democráticas.",
+    ],
+    "G": [
+        "No se observa degradación o exclusión simbólica de sujetos o grupos.",
+        "Expresión despectiva o estigmatizante leve o aislada.",
+        "Representación degradante o estigmatizante apreciable.",
+        "Degradación o exclusión simbólica intensa.",
+        "Degradación extrema, deshumanización o exclusión simbólica radical.",
+    ],
+}
+
 ESCALA = [
     ("0", "No se identifica evidencia suficiente de contribución a la erosión de la dimensión."),
     ("1", "Intensidad baja. Indicios limitados o indirectos, con alcance interpretativo restringido."),
@@ -133,35 +166,55 @@ def _enfoque():
                 ],
             ),
             ui.tags.p(
-                "Un discurso entra al análisis cuando puede atribuirse de forma verificable "
-                "a una candidatura oficial, fue difundido dentro del periodo electoral, "
-                "conserva material suficiente para analizarlo y tuvo circulación masiva "
-                "dentro de su plataforma. La selección no depende de que el discurso "
-                "parezca violento."
+                "Un discurso entra a los resultados cuando puede atribuirse de forma "
+                "verificable a una candidatura oficial, fue difundido dentro del periodo "
+                "electoral, tiene contenido político o electoral, conserva material "
+                "suficiente para analizarlo, tiene fuente y fecha identificadas y tuvo "
+                "circulación masiva dentro de su plataforma. La selección no depende de "
+                "que el discurso parezca violento."
+            ),
+            ui.tags.p(
+                "La circulación se mide por la posición del discurso entre los de su misma "
+                "plataforma, comparando solo cifras del mismo tipo: reproducciones con "
+                "reproducciones, audiencias simultáneas con audiencias simultáneas. Cuando "
+                "una cifra es aproximada, como \"más de 500.000\", se toma su valor mínimo."
+            ),
+            ui.tags.p(
+                "Los resultados del Barómetro incluyen solo los discursos que cumplen "
+                "todas estas condiciones. Los que están en verificación o no las cumplen "
+                "quedan registrados, pero no se suman a ningún indicador."
             ),
         ),
     ]
+
+
+def _dimension(codigo, nombre, texto):
+    niveles = tabla(
+        ["Nivel", "Qué significa en esta dimensión"],
+        [(str(n), desc) for n, desc in enumerate(DESCRIPTORES[codigo])],
+        ["num-centro", ""],
+    )
+    return ui.tags.div(
+        ui.tags.h3(
+            ui.tags.span(codigo, class_=f"codigo dim-{codigo.lower()}"),
+            " ",
+            nombre,
+            class_="dimension-titulo",
+        ),
+        ui.tags.p(texto),
+        ver_mas(niveles),
+        class_="tema",
+    )
 
 
 def _dimensiones():
-    filas = [
-        ui.tags.tr(
-            ui.tags.td(ui.tags.span(codigo, class_=f"codigo dim-{codigo.lower()}")),
-            ui.tags.td(ui.tags.strong(nombre)),
-            ui.tags.td(texto),
-        )
-        for codigo, nombre, texto in DIMENSIONES
-    ]
     return [
         ui.tags.h2("Las cuatro dimensiones"),
-        ui.tags.p("Cada discurso se evalúa en cuatro dimensiones, de forma independiente."),
-        ui.tags.table(
-            ui.tags.thead(
-                ui.tags.tr(ui.tags.th("Código"), ui.tags.th("Dimensión"), ui.tags.th("Qué examina"))
-            ),
-            ui.tags.tbody(*filas),
-            class_="tabla",
+        ui.tags.p(
+            "Cada discurso se evalúa en cuatro dimensiones, de forma independiente. En "
+            "cada una, Ver más muestra qué significa cada nivel de la escala."
         ),
+        *[_dimension(c, n, t) for c, n, t in DIMENSIONES],
     ]
 
 
@@ -190,6 +243,10 @@ def _escala():
                     "del fragmento dentro del discurso y su contexto."
                 ),
                 ui.tags.li("Las cifras de reproducción no se consideran al puntuar."),
+                ui.tags.li(
+                    "Un discurso del que solo se conoce la descripción, sin su contenido, "
+                    "no se codifica."
+                ),
                 ui.tags.li(
                     "Una parte de los discursos la codifican dos personas por separado. Sus "
                     "diferencias se resuelven en conjunto y se usa la puntuación acordada."
@@ -248,7 +305,8 @@ def _indicadores():
                     "misma plataforma, porque las reproducciones de una red de videos cortos "
                     "y las de un canal de video largo no son comparables. Si un video tiene "
                     "más reproducciones que 184 de los 200 analizados en su plataforma, su "
-                    "audiencia es 184 / 200 = 0,92."
+                    "audiencia es 184 / 200 = 0,92. Solo se comparan cifras del mismo tipo, y "
+                    "las cifras aproximadas entran por su valor mínimo."
                 ),
                 formula("Gravedad = Intensidad × (1 + 0,5 × Audiencia)"),
                 ui.tags.p(
@@ -363,6 +421,10 @@ def _lectura():
                 "personalidad, la intención ni la peligrosidad de una candidatura."
             ),
             ui.tags.li("No hay categorías de alerta ni etiquetas de riesgo."),
+            ui.tags.li(
+                "Los indicadores se calculan solo con los discursos que cumplen todos los "
+                "criterios de selección."
+            ),
             ui.tags.li(
                 "Toda cifra por candidatura va con su número de discursos y su intervalo de "
                 "confianza."

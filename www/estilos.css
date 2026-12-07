@@ -212,6 +212,7 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 
 /* Metodología: temas con detalle desplegable */
 .tema { margin: 24px 0 8px; }
+.dimension-titulo { display: flex; align-items: center; gap: 10px; }
 .tema h3 { margin-bottom: 6px; }
 .desplegable { margin: 4px 0 20px; }
 .desplegable > summary {
