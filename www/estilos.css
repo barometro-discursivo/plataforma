@@ -450,6 +450,17 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 .codificador { color: var(--color-titulo); margin-bottom: 4px; }
 .ficha .transcripcion { max-height: 320px; }
 
+/* Eliminar y ayudas del formulario */
+.btn-tabla.peligro { color: #9A2E1A; border-color: #E3C3BC; }
+.btn-tabla.peligro:hover { border-color: #9A2E1A; }
+.btn-peligro { background: #9A2E1A; border: 1px solid #9A2E1A; color: #FFFFFF; font-weight: 700; padding: 9px 22px; border-radius: 4px; }
+.btn-peligro:hover { background: #7A2414; color: #FFFFFF; }
+.ayuda-paso { color: var(--color-texto-suave); font-size: 14px; margin: -4px 0 16px; max-width: 680px; }
+.explicacion-estados { display: grid; grid-template-columns: 110px 1fr; gap: 4px 14px; font-size: 13px; margin: 0 0 18px; }
+.explicacion-estados > div { display: contents; }
+.explicacion-estados dt { font-weight: 700; color: var(--color-subtitulo); }
+.explicacion-estados dd { margin: 0; color: var(--color-texto-suave); }
+
 /* Pie de página */
 .pie {
   margin-top: 64px;

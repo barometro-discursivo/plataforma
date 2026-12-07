@@ -170,6 +170,26 @@ MOTIVOS_EXCLUSION = {
     "circulacion": "Circulación por debajo del criterio",
 }
 
+# Roles de las personas del equipo
+ROLES = {
+    "usuario": "Codificador",
+    "administracion": "Administración",
+}
+
+ESTADOS_CODIFICACION = {
+    None: "Sin codificar",
+    "borrador": "Borrador",
+    "enviada": "Codificado",
+}
+
+# Explicación breve de cada estado del discurso, para el formulario de registro
+EXPLICACION_ESTADOS = {
+    "incluido": "Cumple todos los criterios de selección. Entra a los resultados del Barómetro.",
+    "pendiente": "Falta verificar algo: la autoría, la publicación original, la cifra de circulación o el material.",
+    "excluido": "No cumple algún criterio. Indique el motivo.",
+    "ilustrativo": "Se codifica como ejemplo para aprender y para la guía, aunque no cumpla los criterios.",
+}
+
 # Codificación ---------------------------------------------------------------
 
 CONFIANZA = {

@@ -24,6 +24,14 @@ Las candidaturas se cargan desde los archivos básicos de la Registraduría (`CA
 python scripts/cargar_candidaturas.py --eleccion "Presidencial 2026" --tipo Presidencial --anio 2026 --carpeta "<archivos básicos de primera vuelta>" --carpeta-segunda "<archivos básicos de segunda vuelta>"
 ```
 
+Los discursos que el semillero codificó en Excel se cargan una sola vez con:
+
+```
+python scripts/importar_matriz_semillero.py --archivo "<ruta al Excel>" --eleccion "Presidencial 2026"
+```
+
+Como la matriz no dice quién codificó, esas codificaciones quedan a nombre del "Codificador no identificado", un usuario inactivo con el que nadie puede entrar. Los discursos sin puntuaciones quedan sin encargado para que la administración los asigne. El script se puede correr varias veces: omite los discursos ya importados.
+
 En la plataforma publicada, mientras no esté conectado el inicio de sesión real, la sección Equipo muestra que el acceso se habilitará próximamente.
 
 ## Instalar en otro computador
@@ -65,7 +73,7 @@ Para que se mantenga encendida, se registra como servicio del sistema (por ejemp
 ```
 app.py              archivo principal: arma la navegación
 nucleo/             catálogos (listas cerradas y guía de codificación), base de datos e índices
-scripts/            carga de candidaturas desde los archivos de la Registraduría
+scripts/            carga de candidaturas (archivos de la Registraduría) y de la matriz del semillero
 paginas/            una página por archivo
   inicio.py
   barometro.py

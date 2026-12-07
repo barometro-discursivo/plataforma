@@ -202,9 +202,34 @@ def nombre_candidatura(fila):
 
 # Usuarios ------------------------------------------------------------------
 
+CORREO_NO_IDENTIFICADO = "no-identificado@barometro.invalid"
+
+
 def listar_usuarios():
+    """Usuarios activos en orden alfabético (sin el codificador no identificado)."""
     with motor.connect() as c:
-        return c.execute(select(usuarios).where(usuarios.c.activo).order_by(usuarios.c.nombre_visible)).mappings().all()
+        filas = c.execute(
+            select(usuarios).where(usuarios.c.activo, usuarios.c.correo != CORREO_NO_IDENTIFICADO)
+        ).mappings().all()
+    return sorted(filas, key=lambda u: _sin_tildes(u["nombre_visible"]))
+
+
+def _sin_tildes(texto):
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFD", texto.lower()) if unicodedata.category(ch) != "Mn")
+
+
+def usuario_no_identificado():
+    """Codificador para codificaciones de origen externo (por ejemplo, la matriz del semillero)
+    cuyo autor no está registrado en la plataforma. Está inactivo: no inicia sesión ni recibe asignaciones."""
+    with motor.begin() as c:
+        uid = c.execute(select(usuarios.c.id).where(usuarios.c.correo == CORREO_NO_IDENTIFICADO)).scalar_one_or_none()
+        if uid is None:
+            uid = c.execute(insert(usuarios).values(
+                correo=CORREO_NO_IDENTIFICADO, nombre_visible="Codificador no identificado",
+                rol="usuario", activo=False, creado_en=ahora(),
+            )).inserted_primary_key[0]
+        return uid
 
 
 def crear_usuario(correo, nombre_visible, rol="usuario"):
@@ -238,15 +263,17 @@ def listar_todos_usuarios():
         select(usuarios, asignados.c.n_asignados, enviadas.c.n_enviadas)
         .outerjoin(asignados, asignados.c.usuario_id == usuarios.c.id)
         .outerjoin(enviadas, enviadas.c.codificador_id == usuarios.c.id)
-        .order_by(usuarios.c.activo.desc(), usuarios.c.nombre_visible)
     )
     with motor.connect() as c:
-        return c.execute(consulta).mappings().all()
+        filas = c.execute(consulta).mappings().all()
+    return sorted(filas, key=lambda u: (not u["activo"], _sin_tildes(u["nombre_visible"])))
 
 
 def cambiar_activo(usuario_id, activo):
     with motor.begin() as c:
-        c.execute(update(usuarios).where(usuarios.c.id == usuario_id).values(activo=activo))
+        # El "Codificador no identificado" nunca se activa: nadie debe poder entrar con ese nombre
+        c.execute(update(usuarios).where(usuarios.c.id == usuario_id,
+                                         usuarios.c.correo != CORREO_NO_IDENTIFICADO).values(activo=activo))
 
 
 # Asignaciones ----------------------------------------------------------------
@@ -280,7 +307,9 @@ def asignar(discurso_id, usuario_ids, asignado_por):
         actuales = set(c.execute(
             select(asignaciones.c.usuario_id).where(asignaciones.c.discurso_id == discurso_id)
         ).scalars().all())
-        quitar = actuales - usuario_ids
+        # El codificador no identificado (codificaciones importadas) no se quita al reasignar
+        protegido = c.execute(select(usuarios.c.id).where(usuarios.c.correo == CORREO_NO_IDENTIFICADO)).scalar_one_or_none()
+        quitar = actuales - usuario_ids - {protegido}
         if quitar:
             c.execute(asignaciones.delete().where(
                 asignaciones.c.discurso_id == discurso_id, asignaciones.c.usuario_id.in_(quitar)
@@ -337,6 +366,23 @@ def guardar_discurso(datos, usuario_id, discurso_id=None):
         return discurso_id
 
 
+def eliminar_discurso(discurso_id):
+    """Elimina un discurso con sus asignaciones, codificaciones, puntuaciones y citas."""
+    with motor.begin() as c:
+        cods = c.execute(select(codificaciones.c.id).where(codificaciones.c.discurso_id == discurso_id)).scalars().all()
+        if cods:
+            punts = c.execute(select(puntuaciones.c.id).where(puntuaciones.c.codificacion_id.in_(cods))).scalars().all()
+            if punts:
+                c.execute(citas.delete().where(citas.c.puntuacion_id.in_(punts)))
+                c.execute(puntuaciones.delete().where(puntuaciones.c.id.in_(punts)))
+            c.execute(codificaciones.delete().where(codificaciones.c.id.in_(cods)))
+        c.execute(asignaciones.delete().where(asignaciones.c.discurso_id == discurso_id))
+        # Las republicaciones que apuntaban a este discurso quedan sin vínculo
+        c.execute(update(discursos).where(discursos.c.intervencion_original_id == discurso_id)
+                  .values(intervencion_original_id=None))
+        c.execute(discursos.delete().where(discursos.c.id == discurso_id))
+
+
 def obtener_discurso(discurso_id):
     with motor.connect() as c:
         return c.execute(select(discursos).where(discursos.c.id == discurso_id)).mappings().first()
@@ -370,7 +416,7 @@ def listar_discursos(usuario_id, alcance="mios"):
     consulta = (
         select(
             discursos.c.id, discursos.c.codigo, discursos.c.fecha, discursos.c.plataforma,
-            discursos.c.tipo_intervencion, discursos.c.estado,
+            discursos.c.tipo_intervencion, discursos.c.estado, discursos.c.creado_por,
             candidaturas.c.nombres, candidaturas.c.apellidos,
             propia.c.mi_codificacion, propia.c.mi_confianza, baja.c.n_baja, enviadas.c.n_enviadas,
         )
