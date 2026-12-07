@@ -14,6 +14,18 @@ Plataforma del proyecto INO-EES-4376 de la Universidad Militar Nueva Granada. Es
 
 Luego se abre http://127.0.0.1:8000 en el navegador. Con `--reload`, la página se actualiza sola cada vez que se guarda un cambio en el código.
 
+## Panel del equipo en modo desarrollo
+
+`abrir_plataforma.bat` activa el modo desarrollo (`BAROMETRO_DESARROLLO=1`). En ese modo, la sección Equipo funciona con una base de datos local (`datos_locales/barometro.db`, que no se sube al repositorio) y con usuarios de prueba sin contraseña.
+
+Las candidaturas se cargan desde los archivos básicos de la Registraduría (`CANDIDATOS.TXT` y `PARTIDOS.TXT`):
+
+```
+python scripts/cargar_candidaturas.py --eleccion "Presidencial 2026" --tipo Presidencial --anio 2026 --carpeta "<archivos básicos de primera vuelta>" --carpeta-segunda "<archivos básicos de segunda vuelta>"
+```
+
+En la plataforma publicada, mientras no esté conectado el inicio de sesión real, la sección Equipo muestra que el acceso se habilitará próximamente.
+
 ## Instalar en otro computador
 
 1. Instalar Python 3.13.
@@ -52,6 +64,8 @@ Para que se mantenga encendida, se registra como servicio del sistema (por ejemp
 
 ```
 app.py              archivo principal: arma la navegación
+nucleo/             catálogos (listas cerradas y guía de codificación), base de datos e índices
+scripts/            carga de candidaturas desde los archivos de la Registraduría
 paginas/            una página por archivo
   inicio.py
   barometro.py

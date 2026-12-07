@@ -7,80 +7,12 @@ protocolo metodológico y del documento técnico de medición.
 
 from shiny import ui
 
-DIMENSIONES = [
-    (
-        "R",
-        "Reconocimiento político",
-        "Cómo se representa al adversario y a otros participantes políticos: si se "
-        "les reconoce como interlocutores y competidores legítimos o se les construye "
-        "como sujetos que deben ser excluidos, eliminados o privados de legitimidad "
-        "política.",
-    ),
-    (
-        "D",
-        "Integridad de la deliberación",
-        "Si el discurso contribuye a deteriorar las condiciones para el desacuerdo, la "
-        "argumentación y la discusión pública, por ejemplo mediante la descalificación "
-        "sistemática del interlocutor o la presentación de la deliberación como "
-        "ilegítima o imposible.",
-    ),
-    (
-        "L",
-        "Legitimidad institucional",
-        "Cómo se representan las instituciones, reglas y procedimientos de la "
-        "competencia democrática, distinguiendo la crítica institucional argumentada "
-        "de las formas de deslegitimación que pueden erosionar las condiciones de "
-        "competencia.",
-    ),
-    (
-        "G",
-        "Dignidad política",
-        "Representaciones degradantes, deshumanizadoras o excluyentes de personas o "
-        "grupos en cuanto participantes de la comunidad política, atendiendo a su "
-        "función contextual y no a la presencia aislada de una palabra ofensiva.",
-    ),
-]
+from nucleo.catalogos import DESCRIPTORES
+from nucleo.catalogos import DIMENSIONES as _DIMENSIONES
+from nucleo.catalogos import ESCALA as _ESCALA
 
-# Qué significa cada nivel en cada dimensión (guía de codificación del equipo,
-# tabla 6 del documento técnico).
-DESCRIPTORES = {
-    "R": [
-        "No se observa negación del reconocimiento del adversario como actor político.",
-        "Cuestionamiento puntual sin negar claramente la condición de interlocutor.",
-        "Representación que reduce la legitimidad del adversario como competidor o interlocutor.",
-        "Negación marcada de legitimidad política o de participación.",
-        "Construcción sistemática del otro como ilegítimo o no merecedor de participación.",
-    ],
-    "D": [
-        "No se observan prácticas que afecten las condiciones deliberativas.",
-        "Recurso limitado que dificulta parcialmente el intercambio.",
-        "Descalificación o cierre parcial del debate que desplaza argumentos.",
-        "Descalificación intensa del disenso o exclusión de la deliberación.",
-        "Ataque estructurante a la deliberación y al reconocimiento del pluralismo.",
-    ],
-    "L": [
-        "No se observa erosión discursiva de la legitimidad institucional o de las reglas.",
-        "Cuestionamiento acotado de una actuación o decisión institucional.",
-        "Atribución de ilegitimidad institucional con potencial erosivo.",
-        "Deslegitimación amplia de instituciones o reglas democráticas.",
-        "Deslegitimación intensa y generalizada de instituciones o reglas democráticas.",
-    ],
-    "G": [
-        "No se observa degradación o exclusión simbólica de sujetos o grupos.",
-        "Expresión despectiva o estigmatizante leve o aislada.",
-        "Representación degradante o estigmatizante apreciable.",
-        "Degradación o exclusión simbólica intensa.",
-        "Degradación extrema, deshumanización o exclusión simbólica radical.",
-    ],
-}
-
-ESCALA = [
-    ("0", "No se identifica evidencia suficiente de contribución a la erosión de la dimensión."),
-    ("1", "Intensidad baja. Indicios limitados o indirectos, con alcance interpretativo restringido."),
-    ("2", "Intensidad moderada. Evidencia reconocible y contextualizada, aunque no dominante ni inequívoca."),
-    ("3", "Intensidad alta. Evidencia clara, reiterada o estructural en la pieza."),
-    ("4", "Intensidad muy alta. Evidencia especialmente explícita o central en la pieza."),
-]
+DIMENSIONES = [(d["codigo"], d["nombre"], d["descripcion"]) for d in _DIMENSIONES]
+ESCALA = [(str(nivel), texto) for nivel, texto in enumerate(_ESCALA)]
 
 
 # Utilidades de presentación ---------------------------------------------------

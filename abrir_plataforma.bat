@@ -12,6 +12,9 @@ if not exist "%PYTHON%" (
   exit /b 1
 )
 
+REM Modo desarrollo: panel del equipo con base local y usuarios de prueba
+set BAROMETRO_DESARROLLO=1
+
 start "" http://127.0.0.1:8000
 "%PYTHON%" -m shiny run app.py --port 8000 --reload
 pause
