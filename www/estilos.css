@@ -417,6 +417,39 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
   .resumen { grid-template-columns: 1fr; }
 }
 
+
+/* Menú del panel, botón de volver y filtros */
+.menu-panel-barra { display: flex; gap: 6px; margin: -6px 0 18px; flex-wrap: wrap; }
+.menu-panel {
+  border: 1px solid #C9D1D8;
+  background: var(--color-fondo);
+  color: var(--color-subtitulo);
+  font-family: var(--fuente);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 7px 16px;
+  border-radius: 4px;
+}
+.menu-panel:hover { border-color: var(--color-titulo); color: var(--color-titulo); }
+.menu-panel.activo { background: var(--color-titulo); border-color: var(--color-titulo); color: #FFFFFF; }
+.encabezado-titulo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.btn-volver { padding: 7px 16px; }
+.filtros { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 4px; }
+.filtros .form-group { min-width: 240px; }
+
+/* Encargados en la lista de administración */
+.encargado { display: inline-flex; align-items: center; gap: 6px; margin: 2px 12px 2px 0; }
+.encargado-nombre { font-weight: 600; }
+.cod-estado { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; background: var(--color-linea); }
+.cod-enviada { background: #D4F5EE; color: #063B6D; }
+.cod-borrador { background: #FFF1D6; color: #7A4B00; }
+.sin-encargado { color: var(--color-texto-suave); font-style: normal; }
+
+/* Ficha con varias codificaciones */
+.codificacion-ficha { border-top: 1px solid var(--color-linea); padding-top: 12px; margin-top: 12px; }
+.codificador { color: var(--color-titulo); margin-bottom: 4px; }
+.ficha .transcripcion { max-height: 320px; }
+
 /* Pie de página */
 .pie {
   margin-top: 64px;

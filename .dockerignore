@@ -7,3 +7,4 @@ __pycache__
 abrir_plataforma.bat
 Dockerfile
 .dockerignore
+datos_locales

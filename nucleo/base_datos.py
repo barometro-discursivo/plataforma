@@ -132,6 +132,16 @@ puntuaciones = Table(
     UniqueConstraint("codificacion_id", "dimension"),
 )
 
+asignaciones = Table(
+    "asignaciones", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("discurso_id", ForeignKey("discursos.id", ondelete="CASCADE"), nullable=False),
+    Column("usuario_id", ForeignKey("usuarios.id"), nullable=False),
+    Column("asignado_por", ForeignKey("usuarios.id"), nullable=False),
+    Column("asignado_en", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("discurso_id", "usuario_id"),
+)
+
 citas = Table(
     "citas", metadata,
     Column("id", Integer, primary_key=True),
@@ -208,6 +218,88 @@ def obtener_usuario(usuario_id):
         return c.execute(select(usuarios).where(usuarios.c.id == usuario_id)).mappings().first()
 
 
+def es_administracion(usuario_id):
+    u = obtener_usuario(usuario_id)
+    return bool(u and u["rol"] == "administracion")
+
+
+def listar_todos_usuarios():
+    """Todos los usuarios, activos o no, con su número de discursos asignados y de codificaciones enviadas."""
+    asignados = (
+        select(asignaciones.c.usuario_id, func.count().label("n_asignados"))
+        .group_by(asignaciones.c.usuario_id).subquery()
+    )
+    enviadas = (
+        select(codificaciones.c.codificador_id, func.count().label("n_enviadas"))
+        .where(codificaciones.c.estado == "enviada")
+        .group_by(codificaciones.c.codificador_id).subquery()
+    )
+    consulta = (
+        select(usuarios, asignados.c.n_asignados, enviadas.c.n_enviadas)
+        .outerjoin(asignados, asignados.c.usuario_id == usuarios.c.id)
+        .outerjoin(enviadas, enviadas.c.codificador_id == usuarios.c.id)
+        .order_by(usuarios.c.activo.desc(), usuarios.c.nombre_visible)
+    )
+    with motor.connect() as c:
+        return c.execute(consulta).mappings().all()
+
+
+def cambiar_activo(usuario_id, activo):
+    with motor.begin() as c:
+        c.execute(update(usuarios).where(usuarios.c.id == usuario_id).values(activo=activo))
+
+
+# Asignaciones ----------------------------------------------------------------
+
+def asignados_por_discurso():
+    """{discurso_id: [{usuario_id, nombre, estado_codificacion, confianza}, ...]}"""
+    consulta = (
+        select(
+            asignaciones.c.discurso_id, usuarios.c.id.label("usuario_id"), usuarios.c.nombre_visible,
+            codificaciones.c.estado.label("estado_codificacion"), codificaciones.c.confianza,
+        )
+        .join(usuarios, usuarios.c.id == asignaciones.c.usuario_id)
+        .outerjoin(
+            codificaciones,
+            (codificaciones.c.discurso_id == asignaciones.c.discurso_id)
+            & (codificaciones.c.codificador_id == asignaciones.c.usuario_id),
+        )
+        .order_by(usuarios.c.nombre_visible)
+    )
+    resultado = {}
+    with motor.connect() as c:
+        for f in c.execute(consulta).mappings():
+            resultado.setdefault(f["discurso_id"], []).append(dict(f))
+    return resultado
+
+
+def asignar(discurso_id, usuario_ids, asignado_por):
+    """Deja como encargados exactamente a los usuarios indicados."""
+    usuario_ids = set(usuario_ids)
+    with motor.begin() as c:
+        actuales = set(c.execute(
+            select(asignaciones.c.usuario_id).where(asignaciones.c.discurso_id == discurso_id)
+        ).scalars().all())
+        quitar = actuales - usuario_ids
+        if quitar:
+            c.execute(asignaciones.delete().where(
+                asignaciones.c.discurso_id == discurso_id, asignaciones.c.usuario_id.in_(quitar)
+            ))
+        for uid in usuario_ids - actuales:
+            c.execute(insert(asignaciones).values(
+                discurso_id=discurso_id, usuario_id=uid, asignado_por=asignado_por, asignado_en=ahora()
+            ))
+
+
+def esta_asignado(discurso_id, usuario_id):
+    with motor.connect() as c:
+        return c.execute(
+            select(asignaciones.c.id).where(
+                asignaciones.c.discurso_id == discurso_id, asignaciones.c.usuario_id == usuario_id
+            )
+        ).first() is not None
+
+
 # Discursos -----------------------------------------------------------------
 
 CAMPOS_DISCURSO = [
@@ -234,7 +326,12 @@ def guardar_discurso(datos, usuario_id, discurso_id=None):
                 codigo=_siguiente_codigo(c, valores["candidatura_id"]),
                 creado_por=usuario_id, creado_en=ahora(), actualizado_en=ahora(),
             )
-            return c.execute(insert(discursos).values(**valores)).inserted_primary_key[0]
+            nuevo = c.execute(insert(discursos).values(**valores)).inserted_primary_key[0]
+            # Quien registra un discurso queda asignado a él; la administración puede reasignarlo
+            c.execute(insert(asignaciones).values(
+                discurso_id=nuevo, usuario_id=usuario_id, asignado_por=usuario_id, asignado_en=ahora()
+            ))
+            return nuevo
         valores["actualizado_en"] = ahora()
         c.execute(update(discursos).where(discursos.c.id == discurso_id).values(**valores))
         return discurso_id
@@ -245,8 +342,13 @@ def obtener_discurso(discurso_id):
         return c.execute(select(discursos).where(discursos.c.id == discurso_id)).mappings().first()
 
 
-def listar_discursos(usuario_id):
-    """Discursos con su candidatura y el estado de la codificación del usuario indicado."""
+def listar_discursos(usuario_id, alcance="mios"):
+    """Discursos con su candidatura, su estado y sus encargados.
+
+    alcance: "mios" (asignados al usuario), "otros" (no asignados al usuario) o "todos".
+    Cada fila trae "encargados" (lista de usuarios asignados con el estado de su
+    codificación), "mi_codificacion" y "n_baja" (codificaciones enviadas con confianza baja).
+    """
     propia = (
         select(codificaciones.c.discurso_id, codificaciones.c.estado.label("mi_codificacion"),
                codificaciones.c.confianza.label("mi_confianza"))
@@ -259,20 +361,49 @@ def listar_discursos(usuario_id):
         .group_by(codificaciones.c.discurso_id)
         .subquery()
     )
+    enviadas = (
+        select(codificaciones.c.discurso_id, func.count().label("n_enviadas"))
+        .where(codificaciones.c.estado == "enviada")
+        .group_by(codificaciones.c.discurso_id)
+        .subquery()
+    )
     consulta = (
         select(
             discursos.c.id, discursos.c.codigo, discursos.c.fecha, discursos.c.plataforma,
             discursos.c.tipo_intervencion, discursos.c.estado,
             candidaturas.c.nombres, candidaturas.c.apellidos,
-            propia.c.mi_codificacion, baja.c.n_baja,
+            propia.c.mi_codificacion, propia.c.mi_confianza, baja.c.n_baja, enviadas.c.n_enviadas,
         )
         .join(candidaturas, candidaturas.c.id == discursos.c.candidatura_id)
         .outerjoin(propia, propia.c.discurso_id == discursos.c.id)
         .outerjoin(baja, baja.c.discurso_id == discursos.c.id)
+        .outerjoin(enviadas, enviadas.c.discurso_id == discursos.c.id)
         .order_by(discursos.c.creado_en.desc())
     )
     with motor.connect() as c:
-        return c.execute(consulta).mappings().all()
+        filas = [dict(f) for f in c.execute(consulta).mappings()]
+    encargados = asignados_por_discurso()
+    resultado = []
+    for f in filas:
+        f["encargados"] = encargados.get(f["id"], [])
+        asignado = any(e["usuario_id"] == usuario_id for e in f["encargados"])
+        if alcance == "mios" and not asignado:
+            continue
+        if alcance == "otros" and asignado:
+            continue
+        resultado.append(f)
+    return resultado
+
+
+def codigos_de_discursos(excluir=None):
+    """Lista simple de discursos (id, código, candidatura) para elegir una intervención original."""
+    with motor.connect() as c:
+        filas = c.execute(
+            select(discursos.c.id, discursos.c.codigo, candidaturas.c.nombres, candidaturas.c.apellidos)
+            .join(candidaturas, candidaturas.c.id == discursos.c.candidatura_id)
+            .order_by(discursos.c.codigo)
+        ).mappings().all()
+    return [f for f in filas if f["id"] != excluir]
 
 
 # Codificaciones --------------------------------------------------------------
@@ -297,6 +428,23 @@ def obtener_codificacion(discurso_id, usuario_id):
                 "puntaje": p["puntaje"], "justificacion": p["justificacion"], "citas": [dict(x) for x in lista],
             }
         return resultado
+
+
+def codificaciones_enviadas(discurso_id):
+    """Codificaciones enviadas de un discurso, con el nombre de quien codificó."""
+    with motor.connect() as c:
+        filas = c.execute(
+            select(codificaciones.c.codificador_id, usuarios.c.nombre_visible)
+            .join(usuarios, usuarios.c.id == codificaciones.c.codificador_id)
+            .where(codificaciones.c.discurso_id == discurso_id, codificaciones.c.estado == "enviada")
+            .order_by(codificaciones.c.enviada_en)
+        ).mappings().all()
+    resultado = []
+    for f in filas:
+        cod = obtener_codificacion(discurso_id, f["codificador_id"])
+        cod["nombre_codificador"] = f["nombre_visible"]
+        resultado.append(cod)
+    return resultado
 
 
 def guardar_codificacion(discurso_id, usuario_id, datos, enviar=False):

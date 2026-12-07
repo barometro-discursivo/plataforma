@@ -153,6 +153,7 @@ def server(input, output, session):
     version = reactive.value(0)
     mensaje = reactive.value(None)
     ultimo_guardado = reactive.value(None)
+    lista_origen = reactive.value("lista")
 
     def leer(nombre, defecto=None):
         try:
@@ -161,6 +162,8 @@ def server(input, output, session):
             return defecto
 
     def ir(nueva_vista, did=None):
+        if nueva_vista in ("lista", "otros", "usuarios"):
+            lista_origen.set(nueva_vista)
         mensaje.set(None)
         ultimo_guardado.set(None)
         discurso_id.set(did)
@@ -190,20 +193,61 @@ def server(input, output, session):
             return pantalla_codificar()
         if v == "ficha":
             return pantalla_ficha()
-        return pantalla_lista()
+        if v == "asignar" and es_admin():
+            return pantalla_asignar()
+        if v == "usuarios" and es_admin():
+            return pantalla_usuarios()
+        if v == "otros":
+            return pantalla_lista("otros")
+        return pantalla_lista("todos" if es_admin() else "mios")
 
-    def encabezado(titulo, *acciones):
-        u = bd.obtener_usuario(usuario_id())
-        return ui.tags.div(
-            ui.tags.div(ui.tags.h1(titulo), class_="encabezado-titulo"),
-            ui.tags.div(
-                *acciones,
-                ui.tags.span(u["nombre_visible"] if u else "", class_="usuario-actual"),
-                ui.input_action_link("eq_salir", "Salir", class_="enlace-discreto"),
-                class_="encabezado-acciones",
-            ),
-            class_="encabezado-panel",
+    def es_admin():
+        return usuario_id() is not None and bd.es_administracion(usuario_id())
+
+    def menu_panel():
+        if es_admin():
+            opciones = [("lista", "Todos los discursos"), ("usuarios", "Usuarios")]
+        else:
+            opciones = [("lista", "Mis discursos"), ("otros", "Otros discursos (solo consulta)")]
+        actual = vista()
+        return ui.tags.nav(
+            *[
+                ui.tags.button(
+                    texto, type="button",
+                    class_="menu-panel" + (" activo" if v == actual else ""),
+                    onclick=f"barometroAccion('eq_menu', '{v}')",
+                )
+                for v, texto in opciones
+            ],
+            class_="menu-panel-barra",
         )
+
+    def encabezado(titulo, *acciones, volver=None):
+        """Encabezado de cada pantalla. Con volver, muestra un botón visible para regresar a la lista."""
+        u = bd.obtener_usuario(usuario_id())
+        nombre = (u["nombre_visible"] + (" (administración)" if u["rol"] == "administracion" else "")) if u else ""
+        izquierda = [ui.tags.h1(titulo)]
+        if volver:
+            izquierda.insert(0, ui.input_action_button("eq_volver", volver, class_="btn-secundario btn-volver"))
+        return ui.TagList(
+            ui.tags.div(
+                ui.tags.div(*izquierda, class_="encabezado-titulo"),
+                ui.tags.div(
+                    *acciones,
+                    ui.tags.span(nombre, class_="usuario-actual"),
+                    ui.input_action_link("eq_salir", "Salir", class_="enlace-discreto"),
+                    class_="encabezado-acciones",
+                ),
+                class_="encabezado-panel",
+            ),
+            None if volver else menu_panel(),
+        )
+
+    @reactive.effect
+    @reactive.event(input.eq_menu)
+    def _menu():
+        version.set(version() + 1)
+        ir(input.eq_menu()["valor"])
 
     # Acceso (modo desarrollo) -------------------------------------------
 
@@ -270,54 +314,149 @@ def server(input, output, session):
         usuario_id.set(None)
         ir("lista")
 
-    # Lista de discursos ---------------------------------------------------
+    # Listas de discursos ---------------------------------------------------
 
-    def pantalla_lista():
-        version()
-        filas = bd.listar_discursos(usuario_id())
-        if not filas:
-            cuerpo = ui.tags.p("Todavía no hay discursos registrados.", class_="vacio-lista")
-        else:
-            cuerpo = ui.tags.table(
-                ui.tags.thead(ui.tags.tr(*[ui.tags.th(t) for t in
-                    ["Código", "Candidatura", "Fecha", "Plataforma", "Estado", "Mi codificación", ""]])),
-                ui.tags.tbody(*[fila_lista(f) for f in filas]),
-                class_="tabla tabla-lista",
+    def pantalla_lista(alcance):
+        titulos = {"todos": "Todos los discursos", "mios": "Mis discursos", "otros": "Otros discursos"}
+        notas = {
+            "todos": "Todos los discursos registrados, con sus encargados y el estado de cada codificación.",
+            "mios": "Discursos asignados a usted. Su codificación es individual: nadie más la ve mientras codifica.",
+            "otros": "Discursos que no tiene asignados, para consultarlos como ejemplos. No se pueden modificar.",
+        }
+        filtros = None
+        if alcance == "todos":
+            usuarios_ = bd.listar_usuarios()
+            filtros = ui.tags.div(
+                ui.input_select("eq_f_encargado", "Encargado",
+                                {"": "Todos", "ninguno": "Sin encargado", **{str(u["id"]): u["nombre_visible"] for u in usuarios_}}),
+                ui.input_select("eq_f_codificacion", "Codificación",
+                                {"": "Todas", "pendientes": "Con codificaciones pendientes",
+                                 "completas": "Todas enviadas", "baja": "Con confianza baja"}),
+                class_="filtros",
             )
+        acciones = [ui.input_action_button("eq_nuevo", "Registrar discurso", class_="btn-principal")] if alcance != "otros" else []
         return ui.TagList(
-            encabezado(
-                "Discursos",
-                ui.input_action_button("eq_nuevo", "Registrar discurso", class_="btn-principal"),
-            ),
-            ui.tags.p(
-                f"{len(filas)} discursos registrados. Cada codificación es individual: solo usted ve la suya.",
-                class_="nota-lista",
-            ),
-            cuerpo,
+            encabezado(titulos[alcance], *acciones),
+            ui.tags.p(notas[alcance], class_="nota-lista"),
+            filtros,
+            ui.output_ui("eq_tabla"),
         )
 
-    def fila_lista(f):
-        mi = f["mi_codificacion"]
-        estado_cod = {"enviada": "Enviada", "borrador": "Borrador"}.get(mi, "Sin codificar")
-        marca = ui.tags.span("Sugerido para recodificar", class_="marca-revision") if f["n_baja"] else None
-        texto_codificar = "Continuar" if mi == "borrador" else ("Revisar" if mi == "enviada" else "Codificar")
-        return ui.tags.tr(
+    @render.ui
+    def eq_tabla():
+        version()
+        v = vista()
+        if v not in ("lista", "otros"):
+            return None
+        alcance = "otros" if v == "otros" else ("todos" if es_admin() else "mios")
+        filas = bd.listar_discursos(usuario_id(), alcance)
+        if alcance == "todos":
+            filas = filtrar_admin(filas, leer("eq_f_encargado", ""), leer("eq_f_codificacion", ""))
+        if not filas:
+            vacio = {
+                "todos": "No hay discursos que coincidan.",
+                "mios": "No tiene discursos asignados. Puede registrar uno nuevo.",
+                "otros": "No hay otros discursos registrados.",
+            }[alcance]
+            return ui.tags.p(vacio, class_="vacio-lista")
+        columnas = {
+            "todos": ["Código", "Candidatura", "Fecha", "Estado", "Encargados y codificación", ""],
+            "mios": ["Código", "Candidatura", "Fecha", "Plataforma", "Estado", "Mi codificación", ""],
+            "otros": ["Código", "Candidatura", "Fecha", "Plataforma", "Estado", "Codificaciones enviadas", ""],
+        }[alcance]
+        return ui.TagList(
+            ui.tags.p(f"{len(filas)} discursos.", class_="nota-lista"),
+            ui.tags.table(
+                ui.tags.thead(ui.tags.tr(*[ui.tags.th(t) for t in columnas])),
+                ui.tags.tbody(*[fila_lista(f, alcance) for f in filas]),
+                class_="tabla tabla-lista",
+            ),
+        )
+
+    def filtrar_admin(filas, encargado, codificacion):
+        resultado = []
+        for f in filas:
+            enc = f["encargados"]
+            if encargado == "ninguno" and enc:
+                continue
+            if encargado not in ("", "ninguno") and not any(str(e["usuario_id"]) == encargado for e in enc):
+                continue
+            if codificacion == "pendientes" and not any(e["estado_codificacion"] != "enviada" for e in enc):
+                continue
+            if codificacion == "completas" and (not enc or any(e["estado_codificacion"] != "enviada" for e in enc)):
+                continue
+            if codificacion == "baja" and not f["n_baja"]:
+                continue
+            resultado.append(f)
+        return resultado
+
+    def boton(texto, accion, did, principal=False):
+        return ui.tags.button(texto, type="button", class_="btn-tabla" + (" principal" if principal else ""),
+                              onclick=f"barometroAccion('{accion}', {did})")
+
+    def estado_codificacion(estado):
+        return {"enviada": "Enviada", "borrador": "Borrador"}.get(estado, "Sin codificar")
+
+    def fila_lista(f, alcance):
+        celdas = [
             ui.tags.td(ui.tags.strong(f["codigo"])),
             ui.tags.td(f"{f['nombres']} {f['apellidos']}"),
             ui.tags.td(f["fecha"].strftime("%d/%m/%Y") if f["fecha"] else "Sin fecha"),
-            ui.tags.td(etiqueta(cat.PLATAFORMAS, f["plataforma"])),
-            ui.tags.td(ui.tags.span(etiqueta(cat.ESTADOS, f["estado"]), class_=f"estado estado-{f['estado']}")),
-            ui.tags.td(estado_cod, marca),
-            ui.tags.td(
-                ui.tags.button(texto_codificar, type="button", class_="btn-tabla principal",
-                               onclick=f"barometroAccion('eq_accion_codificar', {f['id']})"),
-                ui.tags.button("Ficha", type="button", class_="btn-tabla",
-                               onclick=f"barometroAccion('eq_accion_ficha', {f['id']})"),
-                ui.tags.button("Editar registro", type="button", class_="btn-tabla",
-                               onclick=f"barometroAccion('eq_accion_editar', {f['id']})"),
-                class_="acciones",
-            ),
-        )
+        ]
+        estado = ui.tags.td(ui.tags.span(etiqueta(cat.ESTADOS, f["estado"]), class_=f"estado estado-{f['estado']}"))
+        # La marca de recodificar la ve la administración (cualquier confianza baja) y cada usuario
+        # solo sobre su propia codificación, para no revelar codificaciones ajenas.
+        if alcance == "todos":
+            sugerido = bool(f["n_baja"])
+        elif alcance == "mios":
+            sugerido = f["mi_codificacion"] == "enviada" and f["mi_confianza"] == "baja"
+        else:
+            sugerido = False
+        marca = ui.tags.span("Sugerido para recodificar", class_="marca-revision") if sugerido else None
+        if alcance == "todos":
+            encargados = [
+                ui.tags.span(
+                    ui.tags.span(e["nombre_visible"], class_="encargado-nombre"),
+                    ui.tags.span(estado_codificacion(e["estado_codificacion"]),
+                                 class_=f"cod-estado cod-{e['estado_codificacion'] or 'pendiente'}"),
+                    class_="encargado",
+                )
+                for e in f["encargados"]
+            ] or [ui.tags.span("Sin encargado", class_="sin-encargado")]
+            asignado = any(e["usuario_id"] == usuario_id() for e in f["encargados"])
+            celdas += [
+                estado,
+                ui.tags.td(*encargados, marca),
+                ui.tags.td(
+                    boton("Asignar", "eq_accion_asignar", f["id"], principal=True),
+                    boton("Ficha", "eq_accion_ficha", f["id"]),
+                    boton("Editar registro", "eq_accion_editar", f["id"]),
+                    boton("Codificar", "eq_accion_codificar", f["id"]) if asignado else None,
+                    class_="acciones",
+                ),
+            ]
+        elif alcance == "mios":
+            mi = f["mi_codificacion"]
+            texto = "Continuar" if mi == "borrador" else ("Revisar" if mi == "enviada" else "Codificar")
+            celdas += [
+                ui.tags.td(etiqueta(cat.PLATAFORMAS, f["plataforma"])),
+                estado,
+                ui.tags.td(estado_codificacion(mi), marca),
+                ui.tags.td(
+                    boton(texto, "eq_accion_codificar", f["id"], principal=True),
+                    boton("Ficha", "eq_accion_ficha", f["id"]),
+                    boton("Editar registro", "eq_accion_editar", f["id"]),
+                    class_="acciones",
+                ),
+            ]
+        else:
+            celdas += [
+                ui.tags.td(etiqueta(cat.PLATAFORMAS, f["plataforma"])),
+                estado,
+                ui.tags.td(str(f["n_enviadas"] or 0)),
+                ui.tags.td(boton("Ver ficha", "eq_accion_ficha", f["id"], principal=True), class_="acciones"),
+            ]
+        return ui.tags.tr(*celdas)
 
     @reactive.effect
     @reactive.event(input.eq_nuevo)
@@ -327,7 +466,11 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.eq_accion_codificar)
     def _a_codificar():
-        ir("codificar", int(input.eq_accion_codificar()["valor"]))
+        did = int(input.eq_accion_codificar()["valor"])
+        if not bd.esta_asignado(did, usuario_id()):
+            ui.notification_show("Este discurso no está asignado a usted.", type="warning")
+            return
+        ir("codificar", did)
 
     @reactive.effect
     @reactive.event(input.eq_accion_ficha)
@@ -337,7 +480,17 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.eq_accion_editar)
     def _a_editar():
-        ir("registro", int(input.eq_accion_editar()["valor"]))
+        did = int(input.eq_accion_editar()["valor"])
+        if not (es_admin() or bd.esta_asignado(did, usuario_id())):
+            ui.notification_show("Solo puede editar discursos asignados a usted.", type="warning")
+            return
+        ir("registro", did)
+
+    @reactive.effect
+    @reactive.event(input.eq_accion_asignar)
+    def _a_asignar():
+        if es_admin():
+            ir("asignar", int(input.eq_accion_asignar()["valor"]))
 
     @reactive.effect
     @reactive.event(input.eq_volver)
@@ -345,7 +498,126 @@ def server(input, output, session):
         if vista() == "codificar":
             guardar_borrador()
         version.set(version() + 1)
+        ir(lista_origen())
+
+    # Asignación (administración) -------------------------------------------
+
+    def pantalla_asignar():
+        did = discurso_id()
+        d = dict(bd.obtener_discurso(did))
+        cand = next((c for c in bd.candidaturas_de(d["eleccion_id"]) if c["id"] == d["candidatura_id"]), None)
+        actuales = [str(e["usuario_id"]) for e in bd.asignados_por_discurso().get(did, [])]
+        usuarios_ = bd.listar_usuarios()
+        return ui.TagList(
+            encabezado(f"Asignar {d['codigo']}", volver="Volver a la lista"),
+            ui.tags.div(
+                ui.tags.p(
+                    f"{bd.nombre_candidatura(cand) if cand else ''}. "
+                    + (d["fecha"].strftime("%d/%m/%Y") if d.get("fecha") else "Sin fecha")
+                    + f". {etiqueta(cat.PLATAFORMAS, d.get('plataforma'))}.",
+                    class_="entradilla",
+                ),
+                ui.input_checkbox_group(
+                    "asig_usuarios", "Encargados de codificar este discurso",
+                    {str(u["id"]): u["nombre_visible"] for u in usuarios_}, selected=actuales,
+                ),
+                ui.tags.p(
+                    "Al asignar el discurso a dos o más personas, cada una lo codifica por separado y "
+                    "se puede medir el acuerdo entre ellas.",
+                    class_="ayuda",
+                ),
+                ui.input_action_button("asig_guardar", "Guardar asignación", class_="btn-principal"),
+                class_="formulario-pasos",
+            ),
+        )
+
+    @reactive.effect
+    @reactive.event(input.asig_guardar)
+    def _asig_guardar():
+        if not es_admin():
+            return
+        bd.asignar(discurso_id(), [int(x) for x in (leer("asig_usuarios") or [])], usuario_id())
+        version.set(version() + 1)
         ir("lista")
+        ui.notification_show("Asignación guardada.", duration=3)
+
+    # Usuarios (administración) ------------------------------------------------
+
+    def pantalla_usuarios():
+        version()
+        filas = bd.listar_todos_usuarios()
+        tabla = ui.tags.table(
+            ui.tags.thead(ui.tags.tr(*[ui.tags.th(t) for t in
+                ["Nombre", "Correo", "Rol", "Estado", "Discursos asignados", "Codificaciones enviadas", ""]])),
+            ui.tags.tbody(*[
+                ui.tags.tr(
+                    ui.tags.td(ui.tags.strong(u["nombre_visible"])),
+                    ui.tags.td(u["correo"]),
+                    ui.tags.td("Administración" if u["rol"] == "administracion" else "Usuario"),
+                    ui.tags.td("Activo" if u["activo"] else "Inactivo"),
+                    ui.tags.td(str(u["n_asignados"] or 0)),
+                    ui.tags.td(str(u["n_enviadas"] or 0)),
+                    ui.tags.td(
+                        None if u["id"] == usuario_id() else boton(
+                            "Desactivar" if u["activo"] else "Activar", "eq_accion_activo", u["id"]),
+                        class_="acciones",
+                    ),
+                )
+                for u in filas
+            ]),
+            class_="tabla tabla-lista",
+        )
+        return ui.TagList(
+            encabezado("Usuarios"),
+            tabla,
+            ui.tags.div(
+                ui.tags.h2("Crear usuario"),
+                ui.input_text("usu_nombre", "Nombre", width="100%"),
+                ui.input_text("usu_correo", "Correo", width="100%"),
+                ui.input_select("usu_rol", "Rol", {"usuario": "Usuario", "administracion": "Administración"}, width="100%"),
+                ui.tags.p(
+                    "En la versión publicada, la persona recibirá un correo para crear su contraseña.",
+                    class_="ayuda",
+                ),
+                ui.input_action_button("usu_crear", "Crear usuario", class_="btn-principal"),
+                ui.output_ui("usu_mensaje"),
+                class_="angosto separado",
+            ),
+        )
+
+    @render.ui
+    def usu_mensaje():
+        return ui.tags.p(mensaje(), class_="aviso-error") if mensaje() and vista() == "usuarios" else None
+
+    @reactive.effect
+    @reactive.event(input.usu_crear)
+    def _usu_crear():
+        if not es_admin():
+            return
+        nombre = vacio_a_none(leer("usu_nombre"))
+        correo = vacio_a_none(leer("usu_correo"))
+        if not nombre or not correo or "@" not in correo:
+            mensaje.set("Escriba un nombre y un correo válido.")
+            return
+        try:
+            bd.crear_usuario(correo, nombre, leer("usu_rol") or "usuario")
+        except Exception:
+            mensaje.set("Ya existe un usuario con ese correo.")
+            return
+        version.set(version() + 1)
+        ir("usuarios")
+        ui.notification_show(f"Usuario {nombre} creado.", duration=3)
+
+    @reactive.effect
+    @reactive.event(input.eq_accion_activo)
+    def _usu_activo():
+        if not es_admin():
+            return
+        uid = int(input.eq_accion_activo()["valor"])
+        u = bd.obtener_usuario(uid)
+        if u and uid != usuario_id():
+            bd.cambiar_activo(uid, not u["activo"])
+            version.set(version() + 1)
 
     # Registro ----------------------------------------------------------
 
@@ -357,7 +629,7 @@ def server(input, output, session):
         cands = bd.candidaturas_de(eleccion_id) if eleccion_id else []
         opciones_cand = {"": "Seleccione la candidatura"}
         opciones_cand.update({str(c["id"]): f"{bd.nombre_candidatura(c)} ({c['partido']})" for c in cands})
-        otros = [f for f in bd.listar_discursos(usuario_id()) if f["id"] != did]
+        otros = bd.codigos_de_discursos(excluir=did)
         opciones_original = {"": "Esta es la intervención original"}
         opciones_original.update({str(f["id"]): f"{f['codigo']}, {f['nombres']} {f['apellidos']}" for f in otros})
 
@@ -444,7 +716,7 @@ def server(input, output, session):
         pasos = [paso_identificacion, paso_procedencia, paso_material, paso_circulacion, paso_seleccion, paso_revision]
         return ui.TagList(
             encabezado(f"Editar {d['codigo']}" if did else "Registrar discurso",
-                       ui.input_action_link("eq_volver", "Volver a la lista", class_="enlace-discreto")),
+                       volver="Volver a la lista"),
             ui.output_ui("reg_barra"),
             ui.tags.div(
                 ui.navset_hidden(*[ui.nav_panel(str(i), p, value=str(i)) for i, p in enumerate(pasos)], id="reg_pasos"),
@@ -683,7 +955,7 @@ def server(input, output, session):
         ))
         return ui.TagList(
             encabezado(f"Codificar {d['codigo']}",
-                       ui.input_action_link("eq_volver", "Guardar y volver a la lista", class_="enlace-discreto")),
+                       volver="Guardar y volver a la lista"),
             ui.tags.div(
                 columna_material(d),
                 ui.tags.div(
@@ -837,6 +1109,44 @@ def server(input, output, session):
 
     # Ficha -------------------------------------------------------------
 
+    def bloque_codificacion(cod):
+        """Puntuaciones, justificaciones y citas de una codificación. La intensidad solo si está enviada."""
+        pts = {c: (cod["puntuaciones"].get(c) or {}).get("puntaje") for c in DIMS}
+        filas = []
+        for c in DIMS:
+            p = cod["puntuaciones"].get(c) or {}
+            citas_html = [ui.tags.li((f"{x['minuto']} " if x.get("minuto") else "") + x["texto"]) for x in p.get("citas", [])]
+            filas.append(ui.tags.div(
+                ui.tags.h3(ui.tags.span(c, class_=f"codigo dim-{c.lower()}"), " ", NOMBRE_DIM[c],
+                           ui.tags.span(f"{p.get('puntaje') if p.get('puntaje') is not None else 'Sin puntuar'}",
+                                        class_="puntaje-ficha"),
+                           class_="dimension-titulo"),
+                ui.tags.p(p.get("justificacion") or ""),
+                ui.tags.ul(*citas_html, class_="citas") if citas_html else None,
+                class_="tema",
+            ))
+        resumen_indice = None
+        if cod["estado"] == "enviada" and intensidad(pts) is not None:
+            resumen_indice = ui.tags.p(
+                f"Intensidad del discurso: {intensidad(pts):.2f}".replace(".", ",")
+                + (". Episodio grave." if es_episodio_grave(pts) else "."),
+                class_="destacado-ficha",
+            )
+        return ui.TagList(
+            ui.tags.p(f"Estado: {'enviada' if cod['estado'] == 'enviada' else 'borrador'}.", class_="ayuda"),
+            resumen_indice,
+            ui.tags.dl(
+                dato("Texto", cod.get("plano_texto")),
+                dato("Práctica discursiva", cod.get("plano_discursivo")),
+                dato("Práctica social", cod.get("plano_social")),
+                class_="resumen",
+            ),
+            *filas,
+            ui.tags.dl(dato("Confianza", etiqueta(cat.CONFIANZA, cod.get("confianza"))),
+                       dato("Motivo", cod.get("motivo_confianza")),
+                       dato("Comentarios", cod.get("comentarios")), class_="resumen"),
+        )
+
     def pantalla_ficha():
         did = discurso_id()
         d = dict(bd.obtener_discurso(did))
@@ -861,48 +1171,38 @@ def server(input, output, session):
             dato("Comentarios", d.get("comentarios")),
             class_="resumen",
         )
-        bloque_cod = ui.tags.p("Usted todavía no ha codificado este discurso.", class_="ayuda")
-        if cod:
-            pts = {c: (cod["puntuaciones"].get(c) or {}).get("puntaje") for c in DIMS}
-            filas = []
-            for c in DIMS:
-                p = cod["puntuaciones"].get(c) or {}
-                citas_html = [ui.tags.li((f"{x['minuto']} " if x.get("minuto") else "") + x["texto"]) for x in p.get("citas", [])]
-                filas.append(ui.tags.div(
-                    ui.tags.h3(ui.tags.span(c, class_=f"codigo dim-{c.lower()}"), " ", NOMBRE_DIM[c],
-                               ui.tags.span(f"  {p.get('puntaje') if p.get('puntaje') is not None else 'Sin puntuar'}", class_="puntaje-ficha"),
-                               class_="dimension-titulo"),
-                    ui.tags.p(p.get("justificacion") or ""),
-                    ui.tags.ul(*citas_html, class_="citas") if citas_html else None,
-                    class_="tema",
-                ))
-            # La intensidad solo se muestra una vez enviada la codificación
-            resumen_indice = None
-            if cod["estado"] == "enviada" and intensidad(pts) is not None:
-                resumen_indice = ui.tags.p(
-                    f"Intensidad del discurso: {intensidad(pts):.2f}".replace(".", ",")
-                    + (". Episodio grave." if es_episodio_grave(pts) else "."),
-                    class_="destacado-ficha",
-                )
-            bloque_cod = ui.TagList(
-                ui.tags.p(f"Estado de su codificación: {'enviada' if cod['estado'] == 'enviada' else 'borrador'}.", class_="ayuda"),
-                resumen_indice,
-                ui.tags.h3("Planos"),
-                ui.tags.dl(
-                    dato("Texto", cod.get("plano_texto")),
-                    dato("Práctica discursiva", cod.get("plano_discursivo")),
-                    dato("Práctica social", cod.get("plano_social")),
-                    class_="resumen",
-                ),
-                *filas,
-                ui.tags.dl(dato("Confianza", etiqueta(cat.CONFIANZA, cod.get("confianza"))),
-                           dato("Comentarios", cod.get("comentarios")), class_="resumen"),
-            )
+        transcripcion = ui.TagList(
+            ui.tags.h3("Transcripción"),
+            ui.tags.div(d.get("transcripcion") or "Sin transcripción registrada.", class_="transcripcion"),
+        )
+        asignado = bd.esta_asignado(did, usuario_id())
+        if es_admin():
+            # La administración ve todas las codificaciones enviadas, con el nombre de quien codificó
+            titulo = "Codificaciones enviadas"
+            enviadas = bd.codificaciones_enviadas(did)
+            bloque_cod = ui.TagList(*[
+                ui.tags.div(ui.tags.h3(c["nombre_codificador"], class_="codificador"), bloque_codificacion(c),
+                            class_="codificacion-ficha")
+                for c in enviadas
+            ]) if enviadas else ui.tags.p("Todavía no hay codificaciones enviadas.", class_="ayuda")
+        elif asignado:
+            titulo = "Su codificación"
+            bloque_cod = bloque_codificacion(cod) if cod else ui.tags.p(
+                "Usted todavía no ha codificado este discurso.", class_="ayuda")
+        else:
+            # Discurso no asignado: solo consulta de codificaciones enviadas, sin nombres
+            titulo = "Codificaciones enviadas"
+            enviadas = bd.codificaciones_enviadas(did)
+            bloque_cod = ui.TagList(*[
+                ui.tags.div(ui.tags.h3(f"Codificación {i}", class_="codificador"), bloque_codificacion(c),
+                            class_="codificacion-ficha")
+                for i, c in enumerate(enviadas, start=1)
+            ]) if enviadas else ui.tags.p("Todavía no hay codificaciones enviadas de este discurso.", class_="ayuda")
         return ui.TagList(
-            encabezado(f"Ficha {d['codigo']}", ui.input_action_link("eq_volver", "Volver a la lista", class_="enlace-discreto")),
+            encabezado(f"Ficha {d['codigo']}", volver="Volver a la lista"),
             ui.tags.div(
-                ui.tags.div(ui.tags.h2("Registro"), registro, class_="ficha-bloque"),
-                ui.tags.div(ui.tags.h2("Su codificación"), bloque_cod, class_="ficha-bloque"),
+                ui.tags.div(ui.tags.h2("Registro"), registro, transcripcion, class_="ficha-bloque"),
+                ui.tags.div(ui.tags.h2(titulo), bloque_cod, class_="ficha-bloque"),
                 class_="dos-columnas ficha",
             ),
         )
