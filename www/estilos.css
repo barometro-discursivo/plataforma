@@ -239,6 +239,18 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
   color: var(--color-titulo);
   margin: 12px 0;
 }
+.descarga {
+  display: inline-block;
+  font-weight: 700;
+  color: var(--color-titulo);
+  border: 1px solid var(--color-titulo);
+  border-radius: 4px;
+  padding: 8px 16px;
+  text-decoration: none;
+}
+.descarga:hover { background: var(--color-titulo); color: #FFFFFF; text-decoration: none; }
+.descarga-formato { font-size: 13px; color: var(--color-texto-suave); margin-left: 8px; }
+
 .leer-mas {
   display: inline-block;
   margin-top: 4px;

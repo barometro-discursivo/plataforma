@@ -113,6 +113,23 @@ def tema(titulo, *resumen_y_detalle):
     return ui.tags.div(ui.tags.h3(titulo), *resumen_y_detalle, class_="tema")
 
 
+DOCUMENTO_TECNICO = "documento_tecnico_barometro.pdf"
+
+
+def enlace_documento(texto):
+    """Enlace de descarga del documento técnico (se genera desde documentacion/fuente_documento_tecnico)."""
+    return ui.tags.p(
+        ui.tags.a(
+            texto,
+            href=DOCUMENTO_TECNICO,
+            download="Barometro_documento_tecnico_de_medicion.pdf",
+            target="_blank",
+            class_="descarga",
+        ),
+        ui.tags.span(" PDF", class_="descarga-formato"),
+    )
+
+
 # Secciones ----------------------------------------------------------------
 
 def _definicion():
@@ -448,6 +465,7 @@ def panel():
                 "un detalle que se despliega con Ver más.",
                 class_="entradilla",
             ),
+            enlace_documento("Descargar el documento técnico de medición"),
             *_definicion(),
             *_enfoque(),
             *_dimensiones(),
@@ -455,6 +473,13 @@ def panel():
             *_indicadores(),
             *_confiabilidad(),
             *_lectura(),
+            ui.tags.h2("Documento técnico"),
+            ui.tags.p(
+                "El documento técnico de medición presenta en detalle cada definición, "
+                "fórmula y regla de cálculo, con ejemplos numéricos y un ejemplo completo "
+                "de cálculo para una candidatura."
+            ),
+            enlace_documento("Descargar el documento técnico de medición"),
             class_="contenedor bloque estrecho",
         ),
         value="metodologia",
