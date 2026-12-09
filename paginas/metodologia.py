@@ -129,9 +129,20 @@ def _enfoque():
                 "una cifra es aproximada, como \"más de 500.000\", se toma su valor mínimo."
             ),
             ui.tags.p(
-                "Los resultados del Barómetro incluyen solo los discursos que cumplen "
-                "todas estas condiciones. Los que están en verificación o no las cumplen "
-                "quedan registrados, pero no se suman a ningún indicador."
+                "Cada discurso registrado tiene uno de cuatro estados de selección. Solo los "
+                "incluidos entran a los resultados del Barómetro. Los demás quedan registrados, "
+                "pero no se suman a ningún indicador."
+            ),
+            tabla(
+                ["Estado", "Qué significa", "Entra a los resultados"],
+                [
+                    ("Incluido", "Cumple todas las condiciones de inclusión.", "Sí"),
+                    ("Pendiente", "Falta verificar al menos una condición, como la atribución, la "
+                     "publicación original, la métrica o el material.", "No, hasta completar la verificación"),
+                    ("Excluido", "Incumple al menos una condición. Se registra el motivo.", "No"),
+                    ("Ilustrativo", "Se codifica como ejemplo para la formación de codificadores y la "
+                     "guía de codificación, aunque no cumpla las condiciones de inclusión.", "No"),
+                ],
             ),
         ),
     ]
