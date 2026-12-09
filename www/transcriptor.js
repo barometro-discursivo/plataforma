@@ -67,7 +67,7 @@ var barometroTranscriptor = (function () {
         w.onmessage = function (e) {
           var m = e.data;
           if (m.tipo === "descarga") {
-            estado("Descargando el modelo de transcripción (solo la primera vez): " + m.porcentaje + "%");
+            estado("Descargando el modelo de transcripción, unos 700 MB, solo la primera vez en este navegador: " + m.porcentaje + "%. Con una conexión lenta puede tardar más de 10 minutos.");
           } else if (m.tipo === "listo") {
             estado("Transcribiendo" + (m.acelerado ? "" : " (sin aceleración gráfica, puede tardar más)") + "...");
           } else if (m.tipo === "tramo") {
@@ -83,7 +83,7 @@ var barometroTranscriptor = (function () {
         };
         w.postMessage({ audio: audio }, [audio.buffer]);
       });
-      estado("Transcripción lista. Revísela y corrija nombres o palabras mal entendidas antes de guardar.", "exito");
+      estado("Transcripción lista. Revise y corrija los nombres o palabras mal entendidas.", "exito");
     } catch (e) {
       estado("No fue posible transcribir: " + e.message +
              ". Pruebe con otro archivo o pegue la transcripción.", "error");
