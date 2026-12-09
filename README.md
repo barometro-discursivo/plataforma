@@ -32,6 +32,18 @@ python scripts/importar_matriz_semillero.py --archivo "<ruta al Excel>" --elecci
 
 Como la matriz no dice quién codificó, esas codificaciones quedan a nombre del "Codificador no identificado", un usuario inactivo con el que nadie puede entrar. Los discursos sin puntuaciones quedan sin encargado para que la administración los asigne. El script se puede correr varias veces: omite los discursos ya importados.
 
+## Transcripción
+
+En el registro del discurso (paso Material) hay tres formas de obtener la transcripción, sin cuentas ni llaves:
+
+1. **Desde el enlace.** El servidor usa `yt-dlp` para leer los datos del video (plataforma, cuenta, fecha, reproducciones) y sus subtítulos. Si no tiene subtítulos, descarga el audio a una carpeta temporal (`/audio_temporal`, se borra sola a las 2 horas) y el navegador lo transcribe.
+2. **Desde un archivo.** El navegador transcribe el video o audio sin enviarlo al servidor.
+3. **Con la IA de cada persona.** Se copia la instrucción sugerida y se pega el resultado.
+
+La transcripción en el navegador usa Whisper large-v3-turbo con la librería transformers.js (`www/transcriptor_worker.js`). La primera vez el navegador descarga el modelo, unos 700 MB, desde Hugging Face y lo guarda. Con una tarjeta gráfica compatible (WebGPU, en Chrome o Edge recientes) transcribe unas tres veces más rápido que la duración del audio. Sin ella usa el procesador y es mucho más lento.
+
+**Mantenimiento:** las redes sociales cambian con frecuencia y `yt-dlp` publica actualizaciones para seguirlas. Por eso `requirements.txt` pide una versión mínima y no una fija. Si la lectura de enlaces deja de funcionar, lo primero es actualizarlo: `pip install -U yt-dlp`.
+
 En la plataforma publicada, mientras no esté conectado el inicio de sesión real, la sección Equipo muestra que el acceso se habilitará próximamente.
 
 ## Instalar en otro computador

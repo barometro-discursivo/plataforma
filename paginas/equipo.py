@@ -12,6 +12,7 @@ usuarios de prueba y una base local. En la plataforma publicada muestra que el
 acceso se habilitará próximamente.
 """
 
+import asyncio
 import os
 import re
 from datetime import date, datetime
@@ -20,6 +21,7 @@ from shiny import reactive, render, ui
 
 from nucleo import base_datos as bd
 from nucleo import catalogos as cat
+from nucleo import transcripcion as tr
 from nucleo.indices import es_episodio_grave, intensidad
 
 MODO_DESARROLLO = os.environ.get("BAROMETRO_DESARROLLO") == "1"
@@ -133,12 +135,47 @@ def dato(titulo, valor):
     return ui.tags.div(ui.tags.dt(titulo), ui.tags.dd(valor if valor not in (None, "") else "Sin dato"))
 
 
+INSTRUCCION_IA = (
+    "Transcribe textualmente este video (o audio) en español, sin resumir ni corregir lo que dice la persona. Divide el texto en párrafos e indica al inicio de cada uno el minuto y segundo en que empieza, con el formato [mm:ss]. Si hablan varias personas, indica quién habla cuando sea posible."
+)
+
+
+def bloque_transcripcion():
+    """Formas de obtener la transcripción: desde el enlace, desde un archivo o con la IA de cada persona."""
+    return ui.tags.div(
+        ui.tags.h3("Obtener la transcripción"),
+        ui.tags.p(
+            "Desde el enlace, la plataforma usa los subtítulos del video y, si no tiene, transcribe el audio en "
+            "este navegador. Desde un archivo, el video o audio no sale de su computador. Si el cuadro ya tiene "
+            "texto, se reemplaza.",
+            class_="ayuda",
+        ),
+        ui.tags.div(
+            ui.input_action_button("reg_tr_enlace", "Desde el enlace del discurso", class_="btn-secundario"),
+            ui.tags.button("Desde un archivo de video o audio", type="button", class_="btn-secundario",
+                           onclick="barometroTranscriptor.elegirArchivo()"),
+            class_="botones-transcripcion",
+        ),
+        ui.tags.p(id="tr_estado", class_="estado-transcripcion", role="status", aria_live="polite"),
+        ui.tags.details(
+            ui.tags.summary("Usar su propia IA (Gemini, ChatGPT u otra)"),
+            ui.tags.p("Suba el video o el audio a la IA que usa normalmente, pegue esta instrucción y copie aquí "
+                      "la transcripción que le entregue. Revísela: las IA a veces resumen u omiten partes."),
+            ui.tags.pre(INSTRUCCION_IA, id="tr_instruccion", class_="instruccion-ia"),
+            ui.tags.button("Copiar instrucción", type="button", class_="btn-secundario",
+                           onclick="barometroTranscriptor.copiarInstruccion(this)"),
+            class_="ayuda-ia",
+        ),
+        class_="bloque-transcripcion",
+    )
+
+
 # Panel ------------------------------------------------------------------
 
 def panel():
     return ui.nav_panel(
         "Panel de codificación",
-        ui.head_content(ui.tags.script(src="panel.js")),
+        ui.head_content(ui.tags.script(src="panel.js"), ui.tags.script(src="transcriptor.js")),
         ui.tags.section(ui.output_ui("eq_contenido"), class_="contenedor ancho bloque"),
         value="equipo",
     )
@@ -785,13 +822,11 @@ def server(input, output, session):
                       class_="ayuda-paso"),
             ui.input_select("reg_material", "Material analizado", cat.opciones(cat.MATERIAL),
                             selected=val("material"), width="100%"),
+            bloque_transcripcion(),
             ui.input_text_area(
-                "reg_transcripcion", "Transcripción o fragmentos", value=val("transcripcion"), rows=12, width="100%",
+                "reg_transcripcion", "Transcripción o fragmentos", value=val("transcripcion"), rows=14, width="100%",
                 placeholder="Pegue aquí la transcripción. Si es audio o video, conviene incluir los minutos, por ejemplo: 04:12 texto...",
             ),
-            ui.tags.button("Obtener la transcripción desde el enlace", type="button", class_="btn-secundario",
-                           disabled=True, title="Disponible próximamente"),
-            ui.tags.p("La transcripción automática desde el enlace estará disponible próximamente.", class_="ayuda"),
         )
         paso_circulacion = ui.TagList(
             ui.tags.h2("Circulación"),
@@ -983,6 +1018,62 @@ def server(input, output, session):
                  + (f", {etiqueta(cat.MOTIVOS_EXCLUSION, d['motivo_exclusion']).lower()}" if d["motivo_exclusion"] else "")),
             class_="resumen",
         )
+
+    # Transcripción desde el enlace -------------------------------------------
+
+    async def aviso_tr(texto, tipo=""):
+        await session.send_custom_message("tr_estado", {"texto": texto, "tipo": tipo})
+
+    @reactive.effect
+    @reactive.event(input.reg_tr_enlace)
+    async def _tr_enlace():
+        url = vacio_a_none(leer("reg_url"))
+        if not url:
+            await aviso_tr("Primero escriba el enlace del discurso en el paso Procedencia.", "aviso")
+            return
+        await aviso_tr("Consultando el enlace...")
+        try:
+            info = await asyncio.to_thread(tr.consultar_enlace, url)
+        except tr.ErrorEnlace as e:
+            await aviso_tr(str(e), "error")
+            return
+
+        # Datos del video: solo llenan los campos que están vacíos
+        llenados = []
+        if info["plataforma"] and not leer("reg_plataforma"):
+            ui.update_select("reg_plataforma", selected=info["plataforma"])
+            llenados.append("plataforma")
+        if info["cuenta"] and not vacio_a_none(leer("reg_cuenta")):
+            ui.update_text("reg_cuenta", value=info["cuenta"])
+            llenados.append("cuenta")
+        fecha_actual = leer("reg_fecha")
+        if info["fecha"] and (discurso_id() is None or fecha_actual in (None, date.today())):
+            ui.update_date("reg_fecha", value=info["fecha"])
+            ui.update_checkbox("reg_sin_fecha", value=False)
+            llenados.append("fecha")
+        if info["reproducciones"] is not None and not leer("reg_metrica_tipo"):
+            ui.update_select("reg_metrica_tipo", selected="reproducciones")
+            ui.update_text("reg_metrica_valor", value=str(info["reproducciones"]))
+            ui.update_radio_buttons("reg_metrica_exactitud", selected="exacta")
+            ui.update_date("reg_metrica_fecha", value=info["fecha_consulta"])
+            llenados.append(f"reproducciones ({info['reproducciones']:,})".replace(",", "."))
+        datos = f" Se completaron: {', '.join(llenados)}." if llenados else ""
+
+        if info["transcripcion"]:
+            ui.update_text_area("reg_transcripcion", value=info["transcripcion"])
+            origen = "puestos por la cuenta" if info["origen_subtitulos"] == "manuales" else "automáticos de la plataforma"
+            await aviso_tr(f"Transcripción tomada de los subtítulos {origen}. Revísela y corrija nombres o palabras "
+                           f"mal entendidas.{datos}", "exito")
+            return
+
+        await aviso_tr(f"El video no tiene subtítulos. Descargando el audio para transcribirlo en este navegador "
+                       f"(puede tardar unos minutos).{datos}")
+        try:
+            archivo = await asyncio.to_thread(tr.descargar_audio, url, info["duracion"])
+        except tr.ErrorEnlace as e:
+            await aviso_tr(str(e), "error")
+            return
+        await session.send_custom_message("tr_audio", {"url": f"audio_temporal/{archivo}"})
 
     @reactive.effect
     @reactive.event(input.reg_guardar)

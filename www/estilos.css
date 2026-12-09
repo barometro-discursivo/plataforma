@@ -498,3 +498,29 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 .orden-columna:focus-visible { outline: 2px solid var(--color-enlace); outline-offset: 2px; }
 .flecha-orden { font-size: 10px; color: #9AA3AB; }
 .orden-columna.activa .flecha-orden { color: var(--color-titulo); }
+
+/* Obtener la transcripción */
+.bloque-transcripcion {
+  border: 1px solid var(--color-linea);
+  border-radius: 6px;
+  padding: 16px 18px;
+  margin: 8px 0 18px;
+}
+.bloque-transcripcion h3 { margin: 0 0 6px; font-size: 16px; }
+.botones-transcripcion { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 6px; }
+.estado-transcripcion { min-height: 1.4em; margin: 6px 0; font-size: 14px; color: var(--color-texto-suave); }
+.estado-transcripcion.exito { color: #1F6F50; }
+.estado-transcripcion.aviso { color: #8A5A00; }
+.estado-transcripcion.error { color: #A12C1E; }
+.ayuda-ia { margin-top: 8px; font-size: 14px; }
+.ayuda-ia summary { cursor: pointer; color: var(--color-enlace); font-weight: 600; }
+.ayuda-ia p { margin: 8px 0; }
+.instruccion-ia {
+  white-space: pre-wrap;
+  font-family: var(--fuente);
+  font-size: 13px;
+  background: #F5F7F8;
+  border-left: 3px solid var(--color-enlace);
+  padding: 10px 12px;
+  margin: 0 0 8px;
+}

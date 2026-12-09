@@ -9,6 +9,7 @@ from pathlib import Path
 
 from shiny import App, ui
 
+from nucleo.transcripcion import CARPETA_AUDIO
 from paginas import analiza, barometro, equipo, inicio, metodologia
 
 DIR = Path(__file__).parent
@@ -52,4 +53,5 @@ def server(input, output, session):
     equipo.server(input, output, session)
 
 
-app = App(app_ui, server, static_assets=DIR / "www")
+# /audio_temporal sirve los audios que el navegador transcribe; se borran solos (ver nucleo/transcripcion.py)
+app = App(app_ui, server, static_assets={"/": DIR / "www", "/audio_temporal": CARPETA_AUDIO})
