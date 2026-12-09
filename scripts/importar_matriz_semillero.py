@@ -4,7 +4,7 @@ Uso (desde la carpeta plataforma):
 
     python scripts/importar_matriz_semillero.py --archivo "<ruta al Excel>" --eleccion "Presidencial 2026"
 
-Con --variable, en lugar de cargar, imprime el texto para la variable secreta
+Con --variable, en lugar de cargar, imprime los textos para las variables secretas
 BAROMETRO_PRUEBA_EJEMPLOS de Posit, con la que la versión publicada carga los
 ejemplos sin que pasen por el repositorio público.
 
@@ -37,7 +37,8 @@ def main():
     for o in omitidos:
         print(f"  Omitido: {o}", file=sys.stderr)
     if a.variable:
-        print(semillero.a_variable(registros))
+        for nombre, valor in semillero.a_variables(registros).items():
+            print(f"{nombre}\n{valor}\n")
         return
     for id_matriz, codigo, estado in semillero.cargar(registros, eleccion["id"]):
         print(f"  {id_matriz:<26} -> {codigo or '-'}  {estado}")

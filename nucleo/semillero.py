@@ -275,6 +275,26 @@ def a_variable(registros):
     return base64.b64encode(gzip.compress(datos, 9)).decode("ascii")
 
 
+VARIABLE_EJEMPLOS = "BAROMETRO_PRUEBA_EJEMPLOS"
+TAMANO_TROZO = 2000  # Posit no acepta variables mucho más largas
+
+
+def a_variables(registros):
+    """Reparte el texto en trozos: BAROMETRO_PRUEBA_EJEMPLOS, ..._2, ..._3, etc."""
+    texto = a_variable(registros)
+    trozos = [texto[i:i + TAMANO_TROZO] for i in range(0, len(texto), TAMANO_TROZO)]
+    return {VARIABLE_EJEMPLOS + ("" if n == 1 else f"_{n}"): t for n, t in enumerate(trozos, 1)}
+
+
+def texto_de_entorno(entorno):
+    """Une los trozos de las variables de ejemplos en el orden correcto."""
+    texto, n = (entorno.get(VARIABLE_EJEMPLOS) or "").strip(), 2
+    while entorno.get(f"{VARIABLE_EJEMPLOS}_{n}"):
+        texto += entorno[f"{VARIABLE_EJEMPLOS}_{n}"].strip()
+        n += 1
+    return texto
+
+
 def desde_variable(texto_variable):
     registros = json.loads(gzip.decompress(base64.b64decode(texto_variable)).decode("utf-8"))
     for reg in registros:
