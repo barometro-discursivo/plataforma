@@ -487,3 +487,14 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
   .bloque { padding-top: 24px; }
   .navbar .marca { font-size: 15px; }
 }
+
+/* Encabezados de columna que ordenan la lista */
+.orden-columna {
+  background: none; border: 0; padding: 0; margin: 0;
+  font: inherit; font-weight: 700; color: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; text-align: left;
+}
+.orden-columna:hover { color: var(--color-enlace); }
+.orden-columna:focus-visible { outline: 2px solid var(--color-enlace); outline-offset: 2px; }
+.flecha-orden { font-size: 10px; color: #9AA3AB; }
+.orden-columna.activa .flecha-orden { color: var(--color-titulo); }

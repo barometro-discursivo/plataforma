@@ -137,7 +137,7 @@ def dato(titulo, valor):
 
 def panel():
     return ui.nav_panel(
-        "Equipo",
+        "Panel de codificación",
         ui.head_content(ui.tags.script(src="panel.js")),
         ui.tags.section(ui.output_ui("eq_contenido"), class_="contenedor ancho bloque"),
         value="equipo",
@@ -154,6 +154,7 @@ def server(input, output, session):
     mensaje = reactive.value(None)
     ultimo_guardado = reactive.value(None)
     lista_origen = reactive.value("lista")
+    orden = reactive.value(("codigo", False))  # columna y si va de mayor a menor
 
     def leer(nombre, defecto=None):
         try:
@@ -177,7 +178,7 @@ def server(input, output, session):
     def eq_contenido():
         if not PANEL_ACTIVO:
             return ui.TagList(
-                ui.tags.h1("Acceso del equipo"),
+                ui.tags.h1("Panel de codificación"),
                 ui.tags.p(
                     "Espacio del equipo de investigación para registrar y codificar discursos. "
                     "El acceso se habilitará próximamente.",
@@ -265,7 +266,7 @@ def server(input, output, session):
             else ui.tags.p("Todavía no hay usuarios de prueba. Cree uno abajo.")
         )
         return ui.TagList(
-            ui.tags.h1("Acceso del equipo"),
+            ui.tags.h1("Panel de codificación"),
             ui.tags.p(
                 "Modo de desarrollo: base de datos local y usuarios de prueba, sin contraseña. "
                 "En la plataforma publicada, el acceso será con correo y contraseña.",
@@ -362,18 +363,81 @@ def server(input, output, session):
             }[alcance]
             return ui.tags.p(vacio, class_="vacio-lista")
         columnas = {
-            "todos": ["Código", "Candidatura", "Fecha", "Estado", "Encargados y codificación", ""],
-            "mios": ["Código", "Candidatura", "Fecha", "Plataforma", "Estado", "Mi codificación", ""],
-            "otros": ["Código", "Candidatura", "Fecha", "Plataforma", "Estado", "Codificaciones terminadas", ""],
+            "todos": [("Código", "codigo"), ("Candidatura", "candidatura"), ("Fecha", "fecha"),
+                      ("Selección", "estado"), ("Encargados y codificación", "encargados"), ("", None)],
+            "mios": [("Código", "codigo"), ("Candidatura", "candidatura"), ("Fecha", "fecha"),
+                     ("Plataforma", "plataforma"), ("Selección", "estado"), ("Mi codificación", "mi_codificacion"),
+                     ("", None)],
+            "otros": [("Código", "codigo"), ("Candidatura", "candidatura"), ("Fecha", "fecha"),
+                      ("Plataforma", "plataforma"), ("Selección", "estado"),
+                      ("Codificaciones terminadas", "n_enviadas"), ("", None)],
         }[alcance]
+        clave_orden, descendente = orden()
+        if clave_orden not in [c for _, c in columnas if c]:
+            clave_orden, descendente = "codigo", False
+        filas = ordenar(filas, clave_orden, descendente)
+
+        def encabezado_columna(titulo, clave):
+            if clave is None:
+                return ui.tags.th(titulo)
+            activa = clave == clave_orden
+            flecha = ("▼" if descendente else "▲") if activa else "↕"
+            return ui.tags.th(
+                ui.tags.button(
+                    titulo, ui.tags.span(flecha, class_="flecha-orden", aria_hidden="true"),
+                    type="button", class_="orden-columna" + (" activa" if activa else ""),
+                    onclick=f"barometroAccion('eq_ordenar', '{clave}')",
+                    title="Ordenar por esta columna",
+                ),
+                aria_sort=("descending" if descendente else "ascending") if activa else "none",
+            )
+
         return ui.TagList(
-            ui.tags.p(f"{len(filas)} discursos.", class_="nota-lista"),
+            ui.tags.p(f"{len(filas)} discursos. Haga clic en el título de una columna para ordenar.",
+                      class_="nota-lista"),
             ui.tags.table(
-                ui.tags.thead(ui.tags.tr(*[ui.tags.th(t) for t in columnas])),
+                ui.tags.thead(ui.tags.tr(*[encabezado_columna(t, c) for t, c in columnas])),
                 ui.tags.tbody(*[fila_lista(f, alcance) for f in filas]),
                 class_="tabla tabla-lista",
             ),
         )
+
+    def ordenar(filas, clave, descendente):
+        """Ordena la lista por una columna. Los textos van en orden alfabético sin distinguir tildes
+        ni mayúsculas; las filas sin dato quedan siempre al final."""
+        def valor(f):
+            if clave == "codigo":
+                return bd._sin_tildes(f["codigo"])
+            if clave == "candidatura":
+                return (bd._clave_apellido(f["apellidos"]), bd._sin_tildes(f["nombres"]))
+            if clave == "fecha":
+                return f["fecha"]
+            if clave == "plataforma":
+                return bd._sin_tildes(etiqueta(cat.PLATAFORMAS, f["plataforma"], "")) or None
+            if clave == "estado":
+                return bd._sin_tildes(etiqueta(cat.ESTADOS, f["estado"], "")) or None
+            if clave == "encargados":
+                nombres = sorted(bd._sin_tildes(e["nombre_visible"]) for e in f["encargados"])
+                return nombres[0] if nombres else None
+            if clave == "mi_codificacion":
+                return bd._sin_tildes(estado_codificacion(f["mi_codificacion"]))
+            if clave == "n_enviadas":
+                return f["n_enviadas"] or 0
+            return None
+
+        con_dato = [f for f in filas if valor(f) is not None]
+        sin_dato = [f for f in filas if valor(f) is None]
+        # Desempate por código, para que el orden sea siempre el mismo
+        con_dato.sort(key=lambda f: f["codigo"])
+        con_dato.sort(key=valor, reverse=descendente)
+        return con_dato + sorted(sin_dato, key=lambda f: f["codigo"])
+
+    @reactive.effect
+    @reactive.event(input.eq_ordenar)
+    def _ordenar():
+        clave = input.eq_ordenar()["valor"]
+        actual, descendente = orden()
+        orden.set((clave, not descendente) if clave == actual else (clave, False))
 
     def filtrar_admin(filas, encargado, codificacion):
         resultado = []
@@ -749,13 +813,14 @@ def server(input, output, session):
         )
         paso_seleccion = ui.TagList(
             ui.tags.h2("Selección"),
-            ui.tags.p("Indique si el discurso cumple los criterios para entrar a los resultados del Barómetro.",
+            ui.tags.p("Indique si el discurso cumple los criterios para entrar a los resultados del Barómetro. "
+                      "Es distinto de la codificación: un discurso puede estar codificado y tener la selección pendiente.",
                       class_="ayuda-paso"),
             ui.tags.dl(
                 *[ui.tags.div(ui.tags.dt(cat.ESTADOS[k]), ui.tags.dd(v)) for k, v in cat.EXPLICACION_ESTADOS.items()],
                 class_="explicacion-estados",
             ),
-            ui.input_select("reg_estado", "Estado", cat.opciones(cat.ESTADOS), selected=val("estado", "pendiente"), width="100%"),
+            ui.input_select("reg_estado", "Estado de selección", cat.opciones(cat.ESTADOS), selected=val("estado", "pendiente"), width="100%"),
             ui.panel_conditional(
                 "input.reg_estado === 'excluido'",
                 ui.input_select("reg_motivo", "Motivo de exclusión", cat.opciones(cat.MOTIVOS_EXCLUSION),
@@ -914,7 +979,7 @@ def server(input, output, session):
             dato("Material", etiqueta(cat.MATERIAL, d["material"])),
             dato("Transcripción", f"{len(d['transcripcion'])} caracteres" if d["transcripcion"] else "Sin transcripción"),
             dato("Circulación", metrica),
-            dato("Estado", etiqueta(cat.ESTADOS, d["estado"])
+            dato("Selección", etiqueta(cat.ESTADOS, d["estado"])
                  + (f", {etiqueta(cat.MOTIVOS_EXCLUSION, d['motivo_exclusion']).lower()}" if d["motivo_exclusion"] else "")),
             class_="resumen",
         )
@@ -1225,7 +1290,7 @@ def server(input, output, session):
             dato("Fuente o cuenta", d.get("fuente_cuenta")),
             dato("Material", etiqueta(cat.MATERIAL, d.get("material"))),
             dato("Circulación", metrica),
-            dato("Estado", etiqueta(cat.ESTADOS, d.get("estado"))),
+            dato("Selección", etiqueta(cat.ESTADOS, d.get("estado"))),
             dato("Justificación", d.get("justificacion_inclusion")),
             dato("Comentarios", d.get("comentarios")),
             class_="resumen",

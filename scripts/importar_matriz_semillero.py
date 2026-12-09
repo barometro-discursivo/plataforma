@@ -132,9 +132,9 @@ def material(t):
 
 
 def estado(cumple, justificacion, observaciones):
-    todo = normal(f"{cumple} {justificacion} {observaciones}")
-    if "ilustrativ" in todo:
-        return "ilustrativo"
+    """Los discursos importados entran con la selección pendiente: la administración decide en la
+    plataforma si se incluyen o se excluyen. Nunca se marcan como ilustrativos, porque son discursos
+    reales que pueden entrar a los resultados."""
     return "pendiente"
 
 
