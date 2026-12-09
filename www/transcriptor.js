@@ -6,10 +6,17 @@
 var barometroTranscriptor = (function () {
   var trabajador = null;
   var ocupado = false;
+  // Cada página indica dónde mostrar el avance y dónde escribir el texto
+  var estadoId = "tr_estado";
   var destinoId = "reg_transcripcion";
 
+  function usar(destino, estadoEl) {
+    if (destino) destinoId = destino;
+    if (estadoEl) estadoId = estadoEl;
+  }
+
   function estado(texto, tipo) {
-    var el = document.getElementById("tr_estado");
+    var el = document.getElementById(estadoId);
     if (!el) return;
     el.textContent = texto || "";
     el.className = "estado-transcripcion" + (tipo ? " " + tipo : "");
@@ -96,7 +103,12 @@ var barometroTranscriptor = (function () {
     }
   }
 
-  function elegirArchivo() {
+  function elegirArchivo(destino, estadoEl) {
+    if (ocupado) {
+      estado("Ya hay una transcripción en curso. Espere a que termine.", "aviso");
+      return;
+    }
+    usar(destino, estadoEl);
     // El campo se crea aquí y no en la página, para que el archivo nunca se envíe al servidor
     var campo = document.createElement("input");
     campo.type = "file";
@@ -114,8 +126,8 @@ var barometroTranscriptor = (function () {
     campo.click();
   }
 
-  function copiarInstruccion(boton) {
-    var texto = document.getElementById("tr_instruccion").textContent;
+  function copiarInstruccion(boton, origen) {
+    var texto = document.getElementById(origen || "tr_instruccion").textContent;
     navigator.clipboard.writeText(texto).then(function () {
       boton.textContent = "Copiada";
       setTimeout(function () { boton.textContent = "Copiar instrucción"; }, 2000);
@@ -123,8 +135,8 @@ var barometroTranscriptor = (function () {
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    Shiny.addCustomMessageHandler("tr_estado", function (m) { estado(m.texto, m.tipo); });
-    Shiny.addCustomMessageHandler("tr_audio", function (m) { desdeUrl(m.url); });
+    Shiny.addCustomMessageHandler("tr_estado", function (m) { usar(m.destino, m.estado); estado(m.texto, m.tipo); });
+    Shiny.addCustomMessageHandler("tr_audio", function (m) { usar(m.destino, m.estado); desdeUrl(m.url); });
   });
 
   return { elegirArchivo: elegirArchivo, desdeUrl: desdeUrl, copiarInstruccion: copiarInstruccion };

@@ -186,11 +186,13 @@ def limpiar_audios_viejos():
             pass
 
 
-def descargar_audio(url, duracion=None):
+def descargar_audio(url, duracion=None, maximo_segundos=DURACION_MAXIMA_SEGUNDOS):
     """Descarga el audio (o el video más liviano, si no hay audio aparte) y devuelve el nombre del archivo."""
     url = _validar(url)
-    if duracion and duracion > DURACION_MAXIMA_SEGUNDOS:
-        raise ErrorEnlace("El video dura más de 3 horas. Suba un fragmento o pegue la transcripción.")
+    if duracion and duracion > maximo_segundos:
+        horas = maximo_segundos / 3600
+        limite = f"{horas:g} horas" if horas >= 2 else ("1 hora" if horas == 1 else f"{maximo_segundos // 60} minutos")
+        raise ErrorEnlace(f"El video dura más de {limite}. Use un fragmento o pegue la transcripción.")
     limpiar_audios_viejos()
     ficha = secrets.token_urlsafe(16)
     opciones = {

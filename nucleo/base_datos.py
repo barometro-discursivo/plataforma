@@ -541,3 +541,42 @@ def guardar_codificacion(discurso_id, usuario_id, datos, enviar=False):
             for orden, cita in enumerate(p.get("citas") or [], start=1):
                 c.execute(insert(citas).values(puntuacion_id=pid, orden=orden, minuto=cita.get("minuto"), texto=cita["texto"]))
         return cod_id
+
+
+# Datos de base -------------------------------------------------------------
+
+ARCHIVO_CANDIDATURAS = Path(__file__).resolve().parent.parent / "datos_base" / "candidaturas.csv"
+
+
+def sembrar_candidaturas_si_vacia():
+    """Carga las candidaturas de datos_base/candidaturas.csv cuando la base no tiene ninguna elección.
+
+    Sirve para una base nueva (por ejemplo, la de la versión publicada). El archivo se genera a partir
+    de los archivos de la Registraduría (ver scripts/cargar_candidaturas.py) y no incluye la cédula.
+    """
+    import csv
+    with motor.connect() as c:
+        if c.execute(select(func.count()).select_from(elecciones)).scalar():
+            return
+    if not ARCHIVO_CANDIDATURAS.exists():
+        return
+    with open(ARCHIVO_CANDIDATURAS, encoding="utf-8") as f:
+        filas = list(csv.DictReader(f))
+    with motor.begin() as c:
+        ids = {}
+        for r in filas:
+            if r["eleccion"] not in ids:
+                ids[r["eleccion"]] = c.execute(insert(elecciones).values(
+                    nombre=r["eleccion"], tipo=r["tipo"], anio=int(r["anio"]), activa=True)).inserted_primary_key[0]
+            c.execute(insert(candidaturas).values(
+                eleccion_id=ids[r["eleccion"]], codigo_partido=r["codigo_partido"], partido=r["partido"],
+                codigo_candidato=r["codigo_candidato"], nombres=r["nombres"], apellidos=r["apellidos"],
+                genero=r["genero"] or None, sigla=r["sigla"], segunda_vuelta=r["segunda_vuelta"] == "True",
+                activa=True))
+
+
+def asegurar_usuario(correo, nombre_visible, rol):
+    """Devuelve el id del usuario con ese correo; si no existe, lo crea."""
+    with motor.connect() as c:
+        u = c.execute(select(usuarios.c.id).where(usuarios.c.correo == correo)).first()
+    return u[0] if u else crear_usuario(correo, nombre_visible, rol)

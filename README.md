@@ -44,7 +44,14 @@ La transcripción en el navegador usa Whisper large-v3-turbo con la librería tr
 
 **Mantenimiento:** las redes sociales cambian con frecuencia y `yt-dlp` publica actualizaciones para seguirlas. Por eso `requirements.txt` pide una versión mínima y no una fija. Si la lectura de enlaces deja de funcionar, lo primero es actualizarlo: `pip install -U yt-dlp`.
 
-En la plataforma publicada, mientras no esté conectado el inicio de sesión real, la sección Equipo muestra que el acceso se habilitará próximamente.
+## Modo de prueba en la plataforma publicada
+
+Mientras no esté conectado el inicio de sesión definitivo (Supabase), el panel de codificación puede abrirse con un único usuario para que el equipo conozca la plataforma. Se activa con dos variables secretas en Posit (Settings > Variables, marcadas como secretas):
+
+- `BAROMETRO_PRUEBA_CORREO`: correo del usuario de prueba.
+- `BAROMETRO_PRUEBA_CLAVE`: su contraseña.
+
+En este modo no se pueden crear usuarios y la base es temporal: Posit la borra cuando la plataforma se reinicia o se vuelve a publicar. Las candidaturas se cargan solas desde `datos_base/candidaturas.csv`. Si las variables no existen, el panel muestra que el acceso se habilitará próximamente.
 
 ## Instalar en otro computador
 

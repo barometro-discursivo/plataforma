@@ -1,0 +1,14 @@
+eleccion,tipo,anio,codigo_partido,partido,codigo_candidato,nombres,apellidos,genero,sigla,segunda_vuelta
+Presidencial 2026,Presidencial,2026,00009,PARTIDO CENTRO DEMOCRÁTICO,011,Paloma,Valencia Laserna,F,PV,False
+Presidencial 2026,Presidencial,2026,00015,PARTIDO POLÍTICO DIGNIDAD & COMPROMISO,012,Sergio,Fajardo Valderrama,M,SF,False
+Presidencial 2026,Presidencial,2026,00020,PARTIDO DEMÓCRATA COLOMBIANO,006,Miguel,Uribe Londoño,M,MU,False
+Presidencial 2026,Presidencial,2026,00021,PARTIDO ECOLOGISTA COLOMBIANO,010,Gustavo,Matamoros Camacho,M,GM,False
+Presidencial 2026,Presidencial,2026,00022,PARTIDO POLÍTICO LA FUERZA,008,Roy Leonardo,Barreras Montealegre,M,RBA,False
+Presidencial 2026,Presidencial,2026,00026,MOVIMIENTO POLÍTICO PACTO HISTÓRICO,001,Iván,Cepeda Castro,M,IC,True
+Presidencial 2026,Presidencial,2026,01001,ROMPER EL SISTEMA,003,Raúl Santiago,Botero Jaramillo,M,RBO,False
+Presidencial 2026,Presidencial,2026,01002,"SONDRA MACOLLINS, LA ABOGADA DE HIERRO",007,Sondra Macollins,Garvin Pinto,F,SG,False
+Presidencial 2026,Presidencial,2026,01003,DEFENSORES DE LA PATRIA,004,Abelardo,de la Espriella,M,AE,True
+Presidencial 2026,Presidencial,2026,01004,CON CLAUDIA IMPARABLES,002,Claudia,López,F,CL,False
+Presidencial 2026,Presidencial,2026,01005,LA OPORTUNIDAD ES COLOMBIA,013,Luis Gilberto,Murillo Urrutia,M,LM,False
+Presidencial 2026,Presidencial,2026,01006,CAICEDO,009,Carlos Eduardo,Caicedo Omar,M,CC,False
+Presidencial 2026,Presidencial,2026,03001,COALICIÓN F.A.M.I.L.I.A,005,Óscar Mauricio,Lizcano Arango,M,OL,False

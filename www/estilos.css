@@ -524,3 +524,5 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
   padding: 10px 12px;
   margin: 0 0 8px;
 }
+.datos-video { margin: 8px 0 4px; font-size: 14px; }
+.aviso-prueba { margin: 4px 0 14px; }

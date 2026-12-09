@@ -6,13 +6,18 @@ Vistas:
     codificar   material a la izquierda y codificación paso a paso a la derecha
     ficha       consulta de un discurso y de su codificación
 
-Acceso: mientras no esté conectado el inicio de sesión real (Supabase), el panel
-solo funciona en "modo desarrollo" (variable BAROMETRO_DESARROLLO=1), con
-usuarios de prueba y una base local. En la plataforma publicada muestra que el
-acceso se habilitará próximamente.
+Acceso, mientras no esté conectado el inicio de sesión real (Supabase):
+- Modo desarrollo (BAROMETRO_DESARROLLO=1): usuarios de prueba sin contraseña y
+  una base local, solo en el computador de desarrollo.
+- Modo de prueba (variables secretas BAROMETRO_PRUEBA_CORREO y
+  BAROMETRO_PRUEBA_CLAVE): un único usuario con correo y contraseña, para que el
+  equipo conozca la plataforma publicada. No permite crear usuarios. La base es
+  temporal: en Posit se borra cuando la plataforma se reinicia.
+- Sin ninguna de las dos: el panel muestra que el acceso se habilitará próximamente.
 """
 
 import asyncio
+import hmac
 import os
 import re
 from datetime import date, datetime
@@ -25,10 +30,21 @@ from nucleo import transcripcion as tr
 from nucleo.indices import es_episodio_grave, intensidad
 
 MODO_DESARROLLO = os.environ.get("BAROMETRO_DESARROLLO") == "1"
-PANEL_ACTIVO = MODO_DESARROLLO or bool(os.environ.get("BAROMETRO_DB_URL"))
+CORREO_PRUEBA = (os.environ.get("BAROMETRO_PRUEBA_CORREO") or "").strip().lower()
+CLAVE_PRUEBA = os.environ.get("BAROMETRO_PRUEBA_CLAVE") or ""
+MODO_PRUEBA = not MODO_DESARROLLO and bool(CORREO_PRUEBA and CLAVE_PRUEBA)
+PANEL_ACTIVO = MODO_DESARROLLO or MODO_PRUEBA or bool(os.environ.get("BAROMETRO_DB_URL"))
 
 if PANEL_ACTIVO:
     bd.crear_tablas()
+    bd.sembrar_candidaturas_si_vacia()
+if MODO_PRUEBA:
+    bd.asegurar_usuario(CORREO_PRUEBA, "Usuario de prueba", "administracion")
+
+AVISO_PRUEBA = (
+    "Versión de prueba para conocer la plataforma. No es la codificación real: lo que registre aquí es "
+    "temporal y se borrará. Por ahora no se pueden crear usuarios."
+)
 
 PASOS_REGISTRO = ["Identificación", "Procedencia", "Material", "Circulación", "Selección", "Revisión"]
 PASOS_CODIFICACION = ["Planos", "Reconocimiento", "Deliberación", "Legitimidad", "Dignidad", "Confianza", "Resumen"]
@@ -153,7 +169,7 @@ def bloque_transcripcion():
         ui.tags.div(
             ui.input_action_button("reg_tr_enlace", "Desde el enlace del discurso", class_="btn-secundario"),
             ui.tags.button("Desde un archivo de video o audio", type="button", class_="btn-secundario",
-                           onclick="barometroTranscriptor.elegirArchivo()"),
+                           onclick="barometroTranscriptor.elegirArchivo('reg_transcripcion', 'tr_estado')"),
             class_="botones-transcripcion",
         ),
         ui.tags.p(id="tr_estado", class_="estado-transcripcion", role="status", aria_live="polite"),
@@ -163,7 +179,7 @@ def bloque_transcripcion():
                       "la transcripción que le entregue. Revísela: las IA a veces resumen u omiten partes."),
             ui.tags.pre(INSTRUCCION_IA, id="tr_instruccion", class_="instruccion-ia"),
             ui.tags.button("Copiar instrucción", type="button", class_="btn-secundario",
-                           onclick="barometroTranscriptor.copiarInstruccion(this)"),
+                           onclick="barometroTranscriptor.copiarInstruccion(this, 'tr_instruccion')"),
             class_="ayuda-ia",
         ),
         class_="bloque-transcripcion",
@@ -175,7 +191,7 @@ def bloque_transcripcion():
 def panel():
     return ui.nav_panel(
         "Panel de codificación",
-        ui.head_content(ui.tags.script(src="panel.js"), ui.tags.script(src="transcriptor.js")),
+        ui.head_content(ui.tags.script(src="panel.js")),
         ui.tags.section(ui.output_ui("eq_contenido"), class_="contenedor ancho bloque"),
         value="equipo",
     )
@@ -280,6 +296,7 @@ def server(input, output, session):
                 ),
                 class_="encabezado-panel",
             ),
+            ui.tags.p(AVISO_PRUEBA, class_="aviso aviso-prueba") if MODO_PRUEBA else None,
             None if volver else menu_panel(),
         )
 
@@ -292,6 +309,18 @@ def server(input, output, session):
     # Acceso (modo desarrollo) -------------------------------------------
 
     def pantalla_acceso():
+        if MODO_PRUEBA:
+            return ui.TagList(
+                ui.tags.h1("Panel de codificación"),
+                ui.tags.p(AVISO_PRUEBA, class_="aviso"),
+                ui.tags.div(
+                    ui.input_text("eq_correo", "Correo", width="100%", autocomplete="username"),
+                    ui.input_password("eq_clave", "Contraseña", width="100%"),
+                    ui.input_action_button("eq_ingresar", "Entrar", class_="btn-principal"),
+                    ui.output_ui("eq_msg_acceso"),
+                    class_="angosto",
+                ),
+            )
         usuarios_ = bd.listar_usuarios()
         opciones = {str(u["id"]): f"{u['nombre_visible']} ({u['correo']})" for u in usuarios_}
         entrar = (
@@ -326,8 +355,26 @@ def server(input, output, session):
         return ui.tags.p(mensaje(), class_="respuesta") if mensaje() else None
 
     @reactive.effect
+    @reactive.event(input.eq_ingresar)
+    async def _ingresar():
+        if not MODO_PRUEBA:
+            return
+        correo = (leer("eq_correo") or "").strip().lower()
+        clave = leer("eq_clave") or ""
+        correcto = hmac.compare_digest(correo.encode(), CORREO_PRUEBA.encode()) and \
+            hmac.compare_digest(clave.encode(), CLAVE_PRUEBA.encode())
+        if not correcto:
+            await asyncio.sleep(1.5)  # frena los intentos repetidos
+            mensaje.set("El correo o la contraseña no son correctos.")
+            return
+        usuario_id.set(bd.asegurar_usuario(CORREO_PRUEBA, "Usuario de prueba", "administracion"))
+        ir("lista")
+
+    @reactive.effect
     @reactive.event(input.eq_entrar)
     def _entrar():
+        if not MODO_DESARROLLO:
+            return
         if leer("eq_usuario"):
             usuario_id.set(int(input.eq_usuario()))
             ir("lista")
@@ -335,6 +382,8 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.eq_crear_usuario)
     def _crear_usuario():
+        if not MODO_DESARROLLO:
+            return
         nombre = vacio_a_none(leer("eq_nuevo_nombre"))
         correo = vacio_a_none(leer("eq_nuevo_correo"))
         if not nombre or not correo or "@" not in correo:
@@ -711,6 +760,13 @@ def server(input, output, session):
             ]),
             class_="tabla tabla-lista",
         )
+        if MODO_PRUEBA:
+            return ui.TagList(
+                encabezado("Usuarios"),
+                tabla,
+                ui.tags.p("En la versión de prueba no se pueden crear usuarios. Se habilitará con el inicio de "
+                          "sesión definitivo.", class_="nota-lista"),
+            )
         return ui.TagList(
             encabezado("Usuarios"),
             tabla,
@@ -736,7 +792,7 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.usu_crear)
     def _usu_crear():
-        if not es_admin():
+        if not es_admin() or MODO_PRUEBA:
             return
         nombre = vacio_a_none(leer("usu_nombre"))
         correo = vacio_a_none(leer("usu_correo"))
@@ -1022,7 +1078,8 @@ def server(input, output, session):
     # Transcripción desde el enlace -------------------------------------------
 
     async def aviso_tr(texto, tipo=""):
-        await session.send_custom_message("tr_estado", {"texto": texto, "tipo": tipo})
+        await session.send_custom_message("tr_estado", {"texto": texto, "tipo": tipo,
+                                                        "destino": "reg_transcripcion", "estado": "tr_estado"})
 
     @reactive.effect
     @reactive.event(input.reg_tr_enlace)
@@ -1073,7 +1130,8 @@ def server(input, output, session):
         except tr.ErrorEnlace as e:
             await aviso_tr(str(e), "error")
             return
-        await session.send_custom_message("tr_audio", {"url": f"audio_temporal/{archivo}"})
+        await session.send_custom_message("tr_audio", {"url": f"audio_temporal/{archivo}",
+                                                       "destino": "reg_transcripcion", "estado": "tr_estado"})
 
     @reactive.effect
     @reactive.event(input.reg_guardar)

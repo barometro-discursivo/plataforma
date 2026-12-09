@@ -41,7 +41,10 @@ app_ui = ui.page_navbar(
     id="navegacion",
     window_title=TITULO,
     lang="es",
-    header=ui.head_content(ui.tags.link(rel="stylesheet", href="estilos.css")),
+    header=ui.head_content(
+        ui.tags.link(rel="stylesheet", href="estilos.css"),
+        ui.tags.script(src="transcriptor.js"),  # transcripción: panel y Analiza un discurso
+    ),
     footer=pie(),
     navbar_options=ui.navbar_options(position="static-top", underline=False),
 )
