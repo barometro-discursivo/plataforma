@@ -12,7 +12,8 @@ Acceso, mientras no esté conectado el inicio de sesión real (Supabase):
 - Modo de prueba (variables secretas BAROMETRO_PRUEBA_CORREO y
   BAROMETRO_PRUEBA_CLAVE): un único usuario con correo y contraseña, para que el
   equipo conozca la plataforma publicada. No permite crear usuarios. La base es
-  temporal: en Posit se borra cuando la plataforma se reinicia.
+  temporal: en Posit se borra cuando la plataforma se reinicia. Si existe la
+  variable secreta BAROMETRO_PRUEBA_EJEMPLOS, carga los ejemplos del semillero.
 - Sin ninguna de las dos: el panel muestra que el acceso se habilitará próximamente.
 """
 
@@ -40,6 +41,14 @@ if PANEL_ACTIVO:
     bd.sembrar_candidaturas_si_vacia()
 if MODO_PRUEBA:
     bd.asegurar_usuario(CORREO_PRUEBA, "Usuario de prueba", "administracion")
+    # Ejemplos del semillero: llegan en una variable secreta, nunca por el repositorio público
+    if os.environ.get("BAROMETRO_PRUEBA_EJEMPLOS") and bd.elecciones_activas():
+        from nucleo import semillero
+        try:
+            semillero.cargar(semillero.desde_variable(os.environ["BAROMETRO_PRUEBA_EJEMPLOS"].strip()),
+                             bd.elecciones_activas()[0]["id"])
+        except Exception as e:  # una variable mal copiada no debe impedir que la plataforma abra
+            print(f"No se pudieron cargar los ejemplos del semillero: {e}")
 
 AVISO_PRUEBA = (
     "Versión de prueba para conocer la plataforma. No es la codificación real: lo que registre aquí es "

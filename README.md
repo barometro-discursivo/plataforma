@@ -53,6 +53,14 @@ Mientras no esté conectado el inicio de sesión definitivo (Supabase), el panel
 
 En este modo no se pueden crear usuarios y la base es temporal: Posit la borra cuando la plataforma se reinicia o se vuelve a publicar. Las candidaturas se cargan solas desde `datos_base/candidaturas.csv`. Si las variables no existen, el panel muestra que el acceso se habilitará próximamente.
 
+Para mostrar los ejemplos del semillero en la versión de prueba se agrega una tercera variable secreta, `BAROMETRO_PRUEBA_EJEMPLOS`. Su valor se genera en el computador del proyecto con:
+
+```
+python scripts/importar_matriz_semillero.py --archivo "<ruta de la matriz>.xlsx" --variable
+```
+
+Los ejemplos se cargan solos cada vez que la plataforma arranca. Van en una variable secreta y no en el repositorio, porque las codificaciones del equipo son confidenciales.
+
 ## Instalar en otro computador
 
 1. Instalar Python 3.13.
