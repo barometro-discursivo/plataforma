@@ -107,6 +107,13 @@ ETAPAS = {
     "por_verificar": "Por verificar",
 }
 
+# Hitos del calendario electoral 2026, para marcarlos en las series de tiempo (sección 7.1)
+HITOS_ELECTORALES = [
+    ("2026-03-08", "Congreso y consultas"),
+    ("2026-05-31", "Primera vuelta"),
+    ("2026-06-21", "Segunda vuelta"),
+]
+
 TIPOS_INTERVENCION = {
     "discurso_publico": "Discurso público",
     "debate": "Debate",

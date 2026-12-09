@@ -52,6 +52,7 @@ app_ui = ui.page_navbar(
 
 def server(input, output, session):
     inicio.server(input, output, session)
+    barometro.server(input, output, session)
     analiza.server(input, output, session)
     equipo.server(input, output, session)
 
