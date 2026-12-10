@@ -543,12 +543,15 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 .nivel-3 { background: var(--nivel-3); fill: var(--nivel-3); color: #FFFFFF; }
 .nivel-4 { background: var(--nivel-4); fill: var(--nivel-4); color: #FFFFFF; }
 
-.barometro h2 { margin-top: 40px; }
+.barometro h2 { font-size: 23px; margin-top: 44px; }
 .cobertura { margin: 8px 0 4px; }
-.cobertura-principal { font-size: 18px; margin: 0 0 2px; }
+.cobertura-principal { font-size: 15px; margin: 0 0 2px; }
 .cobertura-detalle { font-size: 13px; color: var(--color-texto-suave); margin: 0; }
 
-.filtros-barometro { margin: 8px 0 12px; }
+/* Banda de filtros: agrupa los controles y el resumen de lo que queda filtrado */
+.banda-filtros { background: #F3F5F7; padding: 16px 20px 14px; margin: 20px 0 0; border-radius: 4px; }
+.banda-filtros .cobertura { border-top: 1px solid #DCE1E6; padding-top: 10px; margin: 12px 0 0; }
+.filtros-barometro { margin-top: 20px; }
 .filtros-fila { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: flex-end; margin-bottom: 8px; }
 .filtros-barometro .form-group { margin-bottom: 0; min-width: 190px; }
 .filtros-barometro label { font-size: 13px; font-weight: 600; }
@@ -642,12 +645,14 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 .enlace-accion { background: none; border: 0; padding: 0; text-decoration: underline; font-family: var(--fuente); }
 
 /* Secciones del Barómetro: pestañas de texto con subrayado en la activa */
-.secciones-barometro { display: flex; flex-wrap: wrap; gap: 4px 24px; border-bottom: 1px solid var(--color-linea);
-                       margin: 24px 0 8px; }
-.seccion-boton { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 0 9px;
-                 font-family: var(--fuente); font-weight: 600; font-size: 15px; color: var(--color-texto-suave); }
-.seccion-boton:hover { color: var(--color-titulo); }
-.seccion-boton.activo { color: var(--color-titulo); border-bottom-color: var(--color-acento); }
+/* Secciones del Barómetro: pestañas apoyadas sobre una línea; la activa se rellena */
+.secciones-barometro { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid var(--color-titulo);
+                       margin: 32px 0 8px; }
+.seccion-boton { background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0;
+                 padding: 11px 18px 10px; font-family: var(--fuente); font-weight: 600; font-size: 16px;
+                 color: var(--color-titulo); }
+.seccion-boton:hover { background: #EAF0F5; }
+.seccion-boton.activo { background: var(--color-titulo); color: #FFFFFF; }
 .titulo-grafico { margin-top: 24px; }
 
 /* Matriz del perfil por dimensión */
@@ -672,8 +677,7 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 .barra-cuerpo .sub { display: block; margin-top: 3px; }
 .barra-cifras { font-size: 14px; }
 
-.matriz-burbujas { width: 100%; height: auto; display: block; }
-.burbuja { stroke: var(--color-titulo); stroke-width: 1; cursor: pointer; }
+.celda-vacia { background: #FFFFFF; border: 1px dashed var(--color-linea); }
 .desplazable { overflow-x: auto; }
 
 /* Episodios y ejemplos */
@@ -703,3 +707,8 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
   .fila-perfil { grid-template-columns: 1fr 1fr; }
   .ficha-publica { grid-template-columns: 1fr; }
 }
+.secciones-barometro + h2 { margin-top: 24px; }
+.matriz-plataformas { width: auto; }
+.matriz-plataformas .col-plataforma { width: 130px; min-width: 130px; }
+.matriz-plataformas tbody th { min-width: 240px; }
+.matriz-plataformas thead .col-plataforma { text-align: center; }
