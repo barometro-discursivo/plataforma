@@ -656,29 +656,47 @@ def vista_comparar(r, seleccion_ui):
 
 # Plataformas y formatos
 
+def barra_escala(valor, ancho=600, alto=30):
+    """Barra horizontal sobre la escala de 0 a 4, con guías en cada nivel; el tono sigue el nivel redondeado."""
+    izq, der = 6, 6
+    x = lambda v: izq + v * (ancho - izq - der) / 4
+    p = [f'<line x1="{x(k)}" y1="2" x2="{x(k)}" y2="{alto - 2}" class="t-guia"/>' for k in range(5)]
+    if valor is not None:
+        p.append(f'<rect x="{x(0)}" y="7" width="{max(x(valor) - x(0), 2):.1f}" height="{alto - 14}" '
+                 f'class="nivel-{nivel_redondeado(valor)} barra-nivel"/>')
+    return ui.HTML(f'<svg viewBox="0 0 {ancho} {alto}" class="barra-escala" role="img" '
+                   f'aria-label="Nivel típico {num(valor)} en la escala de 0 a 4">{"".join(p)}</svg>')
+
+
+def eje_escala(ancho=600):
+    izq, der = 6, 6
+    x = lambda v: izq + v * (ancho - izq - der) / 4
+    marcas = "".join(f'<text x="{x(k)}" y="14" class="t-eje" text-anchor="middle">{k}</text>' for k in range(5))
+    return ui.HTML(f'<svg viewBox="0 0 {ancho} 18" class="barra-escala eje" aria-hidden="true">{marcas}</svg>')
+
+
 def barras_niveles(grupos, catalogo):
-    """Una barra por grupo, siempre del mismo largo: sus tramos son la proporción de discursos según su nivel
-    máximo. Se ordena de mayor a menor nivel típico."""
+    """Una fila por grupo: barra con su nivel típico en la escala de 0 a 4, de mayor a menor."""
     resumenes = [(clave, ind.resumen_grupo(lista)) for clave, lista in grupos.items()]
     resumenes.sort(key=lambda kv: (-(kv[1]["nivel"] or 0), -kv[1]["n"], etiqueta(catalogo, kv[0])))
-    filas = []
+    filas = [ui.tags.div(
+        ui.tags.div("", class_="barra-nombre"),
+        ui.tags.div(eje_escala(), class_="barra-cuerpo"),
+        ui.tags.div("Nivel típico", class_="barra-cifras encabezado-barra"),
+        class_="fila-barra fila-eje",
+    )]
     for clave, res in resumenes:
-        tramos = [ui.tags.span(pct(cuenta / res["n"]) if cuenta / res["n"] >= 0.08 else "",
-                               class_=f"segmento nivel-{k}",
-                               style=f"width: {100 * cuenta / res['n']:.2f}%",
-                               title=f"Nivel máximo {k}: {cuenta} de {res['n']} discursos ({pct(cuenta / res['n'])})")
-                  for k, cuenta in enumerate(res["por_nivel"]) if cuenta]
         quienes = ", ".join(f"{nombre} ({n})" for nombre, n in res["candidaturas"].most_common())
         filas.append(ui.tags.div(
             ui.tags.div(etiqueta(catalogo, clave), class_="barra-nombre"),
             ui.tags.div(
-                ui.tags.div(*tramos, class_="distribucion distribucion-completa"),
+                barra_escala(res["nivel"]),
                 ui.tags.div(f"Discursos de: {quienes}", class_="sub"),
                 class_="barra-cuerpo",
             ),
-            ui.tags.div(ui.tags.span("Nivel típico ", class_="sub"), ui.tags.strong(num(res["nivel"])), ui.tags.br(),
-                        ui.tags.span(f"{res['graves']} graves · {res['n']} discurso" + ("s" if res["n"] != 1 else ""),
-                                     class_="sub"),
+            ui.tags.div(ui.tags.strong(num(res["nivel"])), ui.tags.br(),
+                        ui.tags.span(f"{res['n']} discurso" + ("s" if res["n"] != 1 else "") +
+                                     f" · {res['graves']} grave" + ("s" if res["graves"] != 1 else ""), class_="sub"),
                         class_="barra-cifras"),
             class_="fila-barra",
         ))
@@ -720,12 +738,13 @@ def matriz_plataformas(r):
 def vista_donde(r):
     return ui.TagList(
         ui.tags.h2("Por plataforma"),
-        ui.tags.p("Cada barra reparte los discursos según el nivel más alto que alcanzan en las cuatro dimensiones. "
-                  "Las filas van de mayor a menor nivel típico. Debajo, de qué candidaturas vienen.",
-                  class_="nota-grafico antes"),
-        leyenda_niveles("Nivel más alto del discurso en las cuatro dimensiones:"),
+        ui.tags.p("Nivel típico de los discursos publicados en cada plataforma, en la escala de 0 a 4: promedio de "
+                  "la intensidad de esos discursos. Las filas van de mayor a menor nivel. Debajo, de qué candidaturas "
+                  "vienen.", class_="nota-grafico antes"),
+        leyenda_niveles("Tono según el nivel típico redondeado:", episodios=False),
         barras_niveles(ind.agrupar(r["discursos"], "plataforma"), cat.PLATAFORMAS),
         ui.tags.h2("Por tipo de intervención"),
+        ui.tags.p("El mismo indicador según el formato del discurso.", class_="nota-grafico antes"),
         barras_niveles(ind.agrupar(r["discursos"], "tipo_intervencion"), cat.TIPOS_INTERVENCION),
         ui.tags.h2("Candidaturas y plataformas"),
         ui.tags.p("Cada casilla muestra el nivel típico de los discursos de la candidatura en esa plataforma y "

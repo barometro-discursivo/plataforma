@@ -716,3 +716,7 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 .distribucion-completa .segmento { font-size: 12px; }
 .barra-cifras strong { font-size: 17px; }
 .filtros-fila > .form-group { flex: 1 1 0; min-width: 160px; width: auto !important; }
+.barra-escala { width: 100%; height: auto; display: block; }
+.barra-nivel { stroke: var(--color-titulo); stroke-width: 0.8; }
+.fila-eje { padding: 4px 0 0; border-bottom: 0; }
+.encabezado-barra { font-size: 12px; font-weight: 600; color: var(--color-texto-suave); }
