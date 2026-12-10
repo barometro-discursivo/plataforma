@@ -50,7 +50,7 @@ def discursos_codificados(estados):
     with bd.motor.connect() as c:
         filas = c.execute(
             select(bd.discursos, bd.candidaturas.c.nombres, bd.candidaturas.c.apellidos,
-                   bd.candidaturas.c.partido, bd.candidaturas.c.sigla)
+                   bd.candidaturas.c.partido, bd.candidaturas.c.sigla, bd.candidaturas.c.segunda_vuelta)
             .join(bd.candidaturas, bd.candidaturas.c.id == bd.discursos.c.candidatura_id)
             .where(bd.discursos.c.estado.in_(estados))
         ).mappings().all()
@@ -242,6 +242,44 @@ def cobertura(discursos):
         "plataformas": Counter(d.get("plataforma") for d in discursos),
         "tipos": Counter(d.get("tipo_intervencion") for d in discursos),
     }
+
+
+def resumen_grupo(lista):
+    """Nivel típico, episodios graves y conteo de discursos por nivel máximo de un grupo cualquiera."""
+    n = len(lista)
+    return {
+        "n": n,
+        "nivel": _promedio([d["intensidad"] for d in lista]),
+        "graves": sum(1 for d in lista if d["grave"]),
+        "por_nivel": [sum(1 for d in lista if d["maximo"] == k) for k in range(5)],
+        "candidaturas": Counter(d["candidatura"] for d in lista),
+    }
+
+
+def agrupar(discursos, campo):
+    """{valor del campo: [discursos]}"""
+    grupos = defaultdict(list)
+    for d in discursos:
+        grupos[d.get(campo)].append(d)
+    return grupos
+
+
+def citas_por_dimension(codificacion_id):
+    """{dimensión: {"justificacion", "citas": [{"minuto", "texto"}]}} de una codificación."""
+    with bd.motor.connect() as c:
+        filas = c.execute(
+            select(bd.puntuaciones.c.dimension, bd.puntuaciones.c.justificacion,
+                   bd.citas.c.minuto, bd.citas.c.texto)
+            .outerjoin(bd.citas, bd.citas.c.puntuacion_id == bd.puntuaciones.c.id)
+            .where(bd.puntuaciones.c.codificacion_id == codificacion_id)
+            .order_by(bd.puntuaciones.c.dimension, bd.citas.c.orden)
+        ).all()
+    resultado = {}
+    for dim, justificacion, minuto, texto in filas:
+        entrada = resultado.setdefault(dim, {"justificacion": justificacion, "citas": []})
+        if texto:
+            entrada["citas"].append({"minuto": minuto, "texto": texto})
+    return resultado
 
 
 def serie_mensual(lista):

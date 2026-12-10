@@ -548,7 +548,8 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 .cobertura-principal { font-size: 18px; margin: 0 0 2px; }
 .cobertura-detalle { font-size: 13px; color: var(--color-texto-suave); margin: 0; }
 
-.filtros-barometro { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: flex-end; margin: 8px 0 12px; }
+.filtros-barometro { margin: 8px 0 12px; }
+.filtros-fila { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: flex-end; margin-bottom: 8px; }
 .filtros-barometro .form-group { margin-bottom: 0; min-width: 190px; }
 .filtros-barometro label { font-size: 13px; font-weight: 600; }
 .filtros-barometro .form-switch { padding-bottom: 6px; }
@@ -640,7 +641,61 @@ a.acceso:hover .acceso-llamado { text-decoration: underline; }
 .ficha-publica summary { color: var(--color-enlace); font-weight: 600; cursor: pointer; }
 .enlace-accion { background: none; border: 0; padding: 0; text-decoration: underline; font-family: var(--fuente); }
 
+/* Secciones del Barómetro: pestañas de texto con subrayado en la activa */
+.secciones-barometro { display: flex; flex-wrap: wrap; gap: 4px 24px; border-bottom: 1px solid var(--color-linea);
+                       margin: 24px 0 8px; }
+.seccion-boton { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 0 9px;
+                 font-family: var(--fuente); font-weight: 600; font-size: 15px; color: var(--color-texto-suave); }
+.seccion-boton:hover { color: var(--color-titulo); }
+.seccion-boton.activo { color: var(--color-titulo); border-bottom-color: var(--color-acento); }
+.titulo-grafico { margin-top: 24px; }
+
+/* Matriz del perfil por dimensión */
+.matriz-perfil { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 14px; }
+.matriz-perfil th { text-align: left; font-weight: 600; padding: 4px 6px; }
+.matriz-perfil thead th { font-size: 12px; color: var(--color-texto-suave); vertical-align: bottom; }
+.matriz-perfil .col-dim { width: 17%; }
+.celda-calor { text-align: center; padding: 10px 4px; }
+.celda-valor { display: block; font-weight: 700; font-size: 15px; }
+.celda-sub { display: block; font-size: 11px; }
+
+.leyenda-series { font-size: 13px; color: var(--color-texto); margin: 8px 0 0; }
+.linea-muestra { display: inline-block; width: 18px; height: 4px; margin-right: 6px; vertical-align: middle; }
+.t-eje-etapa { font-size: 12px; font-weight: 600; fill: var(--color-texto); font-family: var(--fuente); }
+.t-nombre { font-size: 13px; font-weight: 600; fill: var(--color-titulo); font-family: var(--fuente); }
+
+/* Barras por plataforma y formato */
+.barras-niveles { border-top: 1px solid var(--color-linea); }
+.fila-barra { display: grid; grid-template-columns: 190px 1fr 170px; gap: 16px; align-items: center;
+              padding: 10px 0; border-bottom: 1px solid var(--color-linea); }
+.barra-nombre { font-weight: 600; font-size: 14px; }
+.barra-cuerpo .sub { display: block; margin-top: 3px; }
+.barra-cifras { font-size: 14px; }
+
+.matriz-burbujas { width: 100%; height: auto; display: block; }
+.burbuja { stroke: var(--color-titulo); stroke-width: 1; cursor: pointer; }
+.desplazable { overflow-x: auto; }
+
+/* Episodios y ejemplos */
+.ejemplo { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start;
+           padding: 16px 0; border-bottom: 1px solid var(--color-linea); }
+.ejemplo-datos { margin: 0 0 2px; font-size: 14px; }
+.cita-ejemplo { margin: 10px 0 6px; padding: 0 0 0 14px; border-left: 3px solid var(--color-acento);
+                font-size: 15px; max-width: var(--ancho-lectura); }
+.ejemplo-justificacion { font-size: 13px; color: var(--color-texto-suave); max-width: var(--ancho-lectura); margin: 0; }
+.resultado-vacio { font-size: 15px; padding: 8px 0; }
+
+/* Cobertura */
+.columna-volumen { fill: var(--color-subtitulo); }
+.tabla-cobertura th { vertical-align: top; }
+.tabla-cobertura td { font-size: 13px; vertical-align: top; }
+.celda-volumen { display: flex; align-items: center; gap: 6px; min-width: 120px; }
+.barra-volumen { display: inline-block; height: 12px; background: var(--color-subtitulo); }
+.barra-volumen-n { font-weight: 700; }
+
 @media (max-width: 900px) {
+  .fila-barra { grid-template-columns: 1fr; gap: 4px; }
+  .ejemplo { grid-template-columns: 1fr; }
   .fila-panorama { grid-template-columns: 1fr; gap: 6px; }
   .encabezado-panorama { display: none; }
   .col-gravedad { text-align: left; }

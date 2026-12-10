@@ -1,8 +1,17 @@
 """Barómetro: resultados por candidatura.
 
-Tres vistas:
-- panorama: cobertura, una fila por candidatura (nivel típico, discursos uno por
-  uno, episodios graves, gravedad típica) y la evolución en el tiempo;
+Cinco secciones, con los mismos filtros (elección, segunda vuelta, etapa,
+plataforma y tipo de intervención):
+- panorama (la principal): cobertura, una fila por candidatura (nivel típico,
+  discursos uno por uno, episodios graves, gravedad típica) y la evolución en el tiempo;
+- comparar candidaturas: perfil por dimensión de todas, y la evolución mensual y
+  por etapa de las que el visitante elija (hasta cuatro);
+- plataformas y formatos: discursos por nivel en cada plataforma y tipo de
+  intervención, y la matriz candidatura por plataforma;
+- episodios y ejemplos: los episodios graves y los discursos de mayor intensidad, con su cita;
+- cobertura: discursos por candidatura, plataformas, formatos, material y meses.
+
+Desde cualquier sección se abren dos vistas de detalle:
 - candidatura: sus indicadores, el perfil por dimensión, la composición y sus discursos;
 - ficha: un discurso con sus puntuaciones, justificaciones y citas.
 
@@ -72,7 +81,8 @@ def dato(titulo, valor):
 
 
 def accion(vista, ident=0):
-    return ("Shiny.setInputValue('bar_ir', {vista: '%s', id: %d, t: Date.now()}, {priority: 'event'})"
+    """Clic que cambia de vista: sección, candidatura o ficha. Comillas simples para servir también en SVG."""
+    return ("Shiny.setInputValue('bar_ir', {vista: '%s', id: '%s', t: Date.now()}, {priority: 'event'})"
             % (vista, ident))
 
 
@@ -83,18 +93,22 @@ def datos_base(firma):
     clave = ("base", firma)
     if clave not in _memoria:
         discursos, por_adjudicar = ind.discursos_codificados(ESTADOS_QUE_ENTRAN)
-        calculados = ind.asignar_audiencia(discursos, MINIMO_AUDIENCIA)
+        # La audiencia se compara solo entre discursos de la misma elección
+        calculados = sum(ind.asignar_audiencia(grupo, MINIMO_AUDIENCIA)
+                         for grupo in ind.agrupar(discursos, "eleccion_id").values())
         _memoria.clear()
         _memoria[clave] = (discursos, por_adjudicar, calculados)
     return _memoria[clave]
 
 
-def resultados(firma, etapa, plataforma, tipo):
-    clave = ("res", firma, etapa, plataforma, tipo)
+def resultados(firma, eleccion, segunda, etapa, plataforma, tipo):
+    clave = ("res", firma, eleccion, segunda, etapa, plataforma, tipo)
     if clave not in _memoria:
         discursos, por_adjudicar, calculados = datos_base(firma)
         lista = [d for d in discursos
-                 if (not etapa or d.get("etapa") == etapa)
+                 if (not eleccion or d["eleccion_id"] == eleccion)
+                 and (not segunda or d.get("segunda_vuelta"))
+                 and (not etapa or d.get("etapa") == etapa)
                  and (not plataforma or d.get("plataforma") == plataforma)
                  and (not tipo or d.get("tipo_intervencion") == tipo)]
         cands = ind.por_candidatura(lista)
@@ -139,12 +153,13 @@ def tira(discursos):
     return ui.tags.div(*[cuadrito(d) for d in discursos], class_="tira")
 
 
-def leyenda_niveles(texto="Cada cuadro es un discurso, según su nivel más alto en las cuatro dimensiones:"):
+def leyenda_niveles(texto="Cada cuadro es un discurso, según su nivel más alto en las cuatro dimensiones:",
+                    episodios=True):
     return ui.tags.div(
         ui.tags.span(texto),
         *[ui.tags.span(ui.tags.span(class_=f"cuadrito muestra nivel-{k}"), f" {k}", class_="leyenda-item")
           for k in range(5)],
-        ui.tags.span("Los niveles 3 y 4 son episodios graves.", class_="leyenda-nota"),
+        ui.tags.span("Los niveles 3 y 4 son episodios graves.", class_="leyenda-nota") if episodios else None,
         class_="leyenda",
     )
 
@@ -271,7 +286,7 @@ def fila_candidatura(c, estandar):
     )
 
 
-def vista_panorama(r, ajuste):
+def vista_panorama(r, ajuste, interruptor=None):
     cands = r["candidaturas"]
     estandar = r["estandar"] if ajuste else None
     encabezado = ui.tags.div(
@@ -305,6 +320,7 @@ def vista_panorama(r, ajuste):
     return ui.TagList(
         frase_cobertura(r["cobertura"]),
         ui.tags.h2("Panorama por candidatura"),
+        interruptor,
         ui.tags.div(encabezado, *[fila_candidatura(c, estandar) for c in cands], class_="panorama"),
         leyenda_niveles(),
         ui.tags.p(
@@ -370,8 +386,7 @@ def vista_candidatura(r, cid):
     cob = ind.cobertura(c["discursos"])
     desde, hasta = ventana(c["discursos"])
     return ui.TagList(
-        ui.tags.button("Volver al panorama", type="button", class_="btn-secundario btn-volver",
-                       onclick=accion("panorama")),
+        ui.tags.button("Volver", type="button", class_="btn-secundario btn-volver", onclick=accion("volver")),
         ui.tags.h2(c["candidatura"], class_="titulo-candidatura"),
         ui.tags.p(c["partido"], class_="partido-grande"),
         frase_cobertura(cob, con_candidaturas=False),
@@ -412,7 +427,7 @@ def vista_candidatura(r, cid):
             *perfil,
             class_="perfil",
         ),
-        leyenda_niveles("Tono de cada nivel:"),
+        leyenda_niveles("Tono de cada nivel:", episodios=False),
         ui.tags.h2("Evolución en el tiempo"),
         grafico_tiempo(c["discursos"], desde, hasta),
         ui.tags.h2("Discursos analizados"),
@@ -489,6 +504,359 @@ def vista_ficha(r, did):
     )
 
 
+# Secciones ---------------------------------------------------------------------
+
+SECCIONES = [
+    ("panorama", "Panorama"),
+    ("comparar", "Comparar candidaturas"),
+    ("donde", "Plataformas y formatos"),
+    ("episodios", "Episodios y ejemplos"),
+    ("cobertura", "Cobertura"),
+]
+
+# Colores para distinguir candidaturas en una misma gráfica (máximo cuatro a la vez)
+COLORES = ["#063B6D", "#B4552D", "#1F8A70", "#7A5195"]
+
+ETAPA_CORTA = {
+    "precandidatura": "Precandidatura", "primera_vuelta": "Primera vuelta", "entre_vueltas": "Entre vueltas",
+    "segunda_vuelta": "Segunda vuelta", "definicion": "Definición", "por_verificar": "Por verificar",
+}
+
+
+def menu_secciones(actual):
+    return ui.tags.nav(
+        *[ui.tags.button(texto, type="button", class_="seccion-boton" + (" activo" if clave == actual else ""),
+                         onclick=accion("seccion", clave), **({"aria-current": "page"} if clave == actual else {}))
+          for clave, texto in SECCIONES],
+        class_="secciones-barometro", **{"aria-label": "Secciones del Barómetro"},
+    )
+
+
+def nivel_redondeado(valor):
+    return min(4, int(valor + 0.5)) if valor is not None else 0
+
+
+def apellido_corto(c):
+    return c["candidatura"]
+
+
+# Comparar candidaturas
+
+def matriz_perfil(cands):
+    """Tabla de calor: candidaturas en filas, dimensiones en columnas, tono según el promedio."""
+    encabezado = ui.tags.tr(
+        ui.tags.th("Candidatura"),
+        *[ui.tags.th(ui.tags.span(k, class_=f"codigo dim-{k.lower()}"), " ", NOMBRE_DIM[k], class_="col-dim")
+          for k in ind.DIMS],
+        ui.tags.th("Discursos", class_="numero"),
+    )
+    filas = []
+    for c in cands:
+        celdas = []
+        for k in ind.DIMS:
+            p = c["perfil"][k]
+            celdas.append(ui.tags.td(
+                ui.tags.span(num(p["promedio"]), class_="celda-valor"),
+                ui.tags.span(f"{p['graves']} en 3 o 4", class_="celda-sub"),
+                class_=f"celda-calor nivel-{nivel_redondeado(p['promedio'])}",
+                title=f"{c['candidatura']}, {NOMBRE_DIM[k]}: promedio {num(p['promedio'])}, "
+                      f"{p['graves']} discursos en 3 o 4",
+            ))
+        filas.append(ui.tags.tr(
+            ui.tags.th(ui.tags.button(c["candidatura"], type="button", class_="nombre-candidatura",
+                                      onclick=accion("candidatura", c["candidatura_id"]))),
+            *celdas,
+            ui.tags.td(str(c["n"]), class_="numero"),
+        ))
+    return ui.tags.table(ui.tags.thead(encabezado), ui.tags.tbody(*filas), class_="matriz-perfil")
+
+
+def leyenda_series(series):
+    return ui.tags.div(
+        *[ui.tags.span(ui.tags.span(class_="linea-muestra", style=f"background: {color}"), nombre,
+                       class_="leyenda-item") for nombre, color, _ in series],
+        class_="leyenda leyenda-series",
+    )
+
+
+def grafico_lineas(series, desde, hasta, ancho=880, alto=230):
+    """Nivel típico mensual de varias candidaturas en una misma gráfica."""
+    izq, der, arriba, abajo = 34, 12, 24, 28
+    dias = max((hasta - desde).days, 1)
+    x = lambda f: izq + (f - desde).days * (ancho - izq - der) / dias
+    y = lambda v: arriba + (4 - v) * (alto - arriba - abajo) / 4
+    p = []
+    for k in range(5):
+        p.append(f'<line x1="{izq}" y1="{y(k)}" x2="{ancho - der}" y2="{y(k)}" class="t-guia"/>'
+                 f'<text x="{izq - 8}" y="{y(k) + 4}" class="t-eje" text-anchor="end">{k}</text>')
+    mes = desde
+    while mes <= hasta:
+        p.append(f'<text x="{x(mes) + 3}" y="{alto - 8}" class="t-eje">{MESES[mes.month - 1]} {mes.year}</text>')
+        mes = _fin_mes(mes) + timedelta(days=1)
+    for f, nombre in HITOS:
+        if desde <= f <= hasta:
+            cerca = x(f) < izq + 160
+            p.append(f'<line x1="{x(f)}" y1="{arriba - 4}" x2="{x(f)}" y2="{alto - abajo}" class="t-hito"/>'
+                     f'<text x="{x(f) + (4 if cerca else -4)}" y="{arriba - 10}" class="t-hito-texto" '
+                     f'text-anchor="{"start" if cerca else "end"}">{nombre}</text>')
+    for nombre, color, lista in series:
+        puntos = [(x(date(a, m, 15)), y(nivel), a, m, nivel, n) for a, m, nivel, n in ind.serie_mensual(lista)]
+        if len(puntos) > 1:
+            trazo = " ".join(f"{px},{py}" for px, py, *_ in puntos)
+            p.append(f'<polyline points="{trazo}" fill="none" stroke="{color}" stroke-width="2.5"/>')
+        for px, py, a, m, nivel, n in puntos:
+            p.append(f'<circle cx="{px}" cy="{py}" r="5" fill="{color}" stroke="#FFFFFF" stroke-width="1.5">'
+                     f'<title>{nombre}, {MESES[m - 1]} {a}: nivel típico {num(nivel)} ({n} discursos)</title></circle>')
+    return ui.HTML(f'<svg viewBox="0 0 {ancho} {alto}" class="grafico-tiempo" role="img" '
+                   f'aria-label="Nivel típico mensual de las candidaturas elegidas">{"".join(p)}</svg>')
+
+
+def grafico_etapas(series, ancho=880, alto=240):
+    """Columnas agrupadas: nivel típico de cada candidatura en cada etapa electoral."""
+    presentes = [e for e in cat.ETAPAS if any(d.get("etapa") == e for _, _, lista in series for d in lista)]
+    if not presentes:
+        return ui.tags.p("Los discursos elegidos no tienen etapa registrada.", class_="ayuda")
+    izq, der, arriba, abajo = 34, 12, 20, 34
+    y = lambda v: arriba + (4 - v) * (alto - arriba - abajo) / 4
+    ancho_grupo = (ancho - izq - der) / len(presentes)
+    ancho_col = min(46, (ancho_grupo - 24) / max(len(series), 1))
+    p = []
+    for k in range(5):
+        p.append(f'<line x1="{izq}" y1="{y(k)}" x2="{ancho - der}" y2="{y(k)}" class="t-guia"/>'
+                 f'<text x="{izq - 8}" y="{y(k) + 4}" class="t-eje" text-anchor="end">{k}</text>')
+    for i, etapa in enumerate(presentes):
+        centro = izq + ancho_grupo * (i + 0.5)
+        inicio = centro - ancho_col * len(series) / 2
+        p.append(f'<text x="{centro}" y="{alto - 10}" class="t-eje-etapa" text-anchor="middle">'
+                 f'{ETAPA_CORTA.get(etapa, etapa)}</text>')
+        for j, (nombre, color, lista) in enumerate(series):
+            grupo = [d for d in lista if d.get("etapa") == etapa]
+            if not grupo:
+                continue
+            nivel = sum(d["intensidad"] for d in grupo) / len(grupo)
+            x0 = inicio + j * ancho_col + 2
+            alto_col = max(y(0) - y(nivel), 1.5)
+            p.append(f'<rect x="{x0}" y="{y(0) - alto_col}" width="{ancho_col - 4}" height="{alto_col}" fill="{color}">'
+                     f'<title>{nombre}, {ETAPA_CORTA.get(etapa, etapa)}: nivel típico {num(nivel)} '
+                     f'({len(grupo)} discursos)</title></rect>'
+                     f'<text x="{x0 + (ancho_col - 4) / 2}" y="{y(0) - alto_col - 5}" class="t-eje" '
+                     f'text-anchor="middle">{num(nivel)}</text>')
+    return ui.HTML(f'<svg viewBox="0 0 {ancho} {alto}" class="grafico-tiempo" role="img" '
+                   f'aria-label="Nivel típico por etapa electoral">{"".join(p)}</svg>')
+
+
+def vista_comparar(r, seleccion_ui):
+    return ui.TagList(
+        ui.tags.h2("Perfil por dimensión"),
+        ui.tags.p("Promedio de cada dimensión en los discursos de cada candidatura, y cuántos llegan a 3 o 4. "
+                  "Muestra en qué tipo de práctica se concentra la intensidad.", class_="nota-grafico antes"),
+        matriz_perfil(r["candidaturas"]),
+        leyenda_niveles("Tono según el promedio redondeado:", episodios=False),
+        ui.tags.h2("Comparar en el tiempo"),
+        seleccion_ui,
+        ui.output_ui("bar_comparar"),
+    )
+
+
+# Plataformas y formatos
+
+def barras_niveles(grupos, catalogo):
+    """Una barra por grupo: su largo es el número de discursos y sus tramos, cuántos hay en cada nivel."""
+    maximo = max((len(v) for v in grupos.values()), default=1)
+    filas = []
+    for clave, lista in sorted(grupos.items(), key=lambda kv: (-len(kv[1]), etiqueta(catalogo, kv[0]))):
+        res = ind.resumen_grupo(lista)
+        tramos = [ui.tags.span(str(cuenta), class_=f"segmento nivel-{k}",
+                               style=f"width: {100 * cuenta / res['n']:.2f}%",
+                               title=f"Nivel máximo {k}: {cuenta} discursos")
+                  for k, cuenta in enumerate(res["por_nivel"]) if cuenta]
+        quienes = ", ".join(f"{nombre} ({n})" for nombre, n in res["candidaturas"].most_common())
+        filas.append(ui.tags.div(
+            ui.tags.div(etiqueta(catalogo, clave), class_="barra-nombre"),
+            ui.tags.div(
+                ui.tags.div(*tramos, class_="distribucion", style=f"width: {max(100 * res['n'] / maximo, 8):.2f}%"),
+                ui.tags.div(f"Discursos de: {quienes}", class_="sub"),
+                class_="barra-cuerpo",
+            ),
+            ui.tags.div(ui.tags.strong(str(res["n"])), " discurso" + ("s" if res["n"] != 1 else ""), ui.tags.br(),
+                        ui.tags.span(f"nivel típico {num(res['nivel'])} · {res['graves']} graves", class_="sub"),
+                        class_="barra-cifras"),
+            class_="fila-barra",
+        ))
+    return ui.tags.div(*filas, class_="barras-niveles")
+
+
+def matriz_burbujas(r, ancho_celda=110, alto_fila=46):
+    """Candidaturas en filas, plataformas en columnas; el círculo crece con los discursos y su tono es el nivel típico."""
+    cands = r["candidaturas"]
+    plataformas = [k for k, _ in r["cobertura"]["plataformas"].most_common()]
+    maximo = max((sum(1 for d in c["discursos"] if d.get("plataforma") == pl) for c in cands for pl in plataformas),
+                 default=1)
+    izq, arriba = 210, 34
+    ancho = izq + ancho_celda * len(plataformas) + 10
+    alto = arriba + alto_fila * len(cands) + 6
+    p = []
+    for j, pl in enumerate(plataformas):
+        p.append(f'<text x="{izq + ancho_celda * (j + 0.5)}" y="20" class="t-eje-etapa" text-anchor="middle">'
+                 f'{etiqueta(cat.PLATAFORMAS, pl)}</text>')
+    for i, c in enumerate(cands):
+        cy = arriba + alto_fila * (i + 0.5)
+        p.append(f'<line x1="{izq}" y1="{cy}" x2="{ancho - 10}" y2="{cy}" class="t-guia"/>'
+                 f'<text x="0" y="{cy + 4}" class="t-nombre">{c["candidatura"]}</text>')
+        for j, pl in enumerate(plataformas):
+            grupo = [d for d in c["discursos"] if d.get("plataforma") == pl]
+            if not grupo:
+                continue
+            nivel = sum(d["intensidad"] for d in grupo) / len(grupo)
+            radio = 6 + 14 * (len(grupo) / maximo) ** 0.5
+            cx = izq + ancho_celda * (j + 0.5)
+            p.append(f'<circle cx="{cx}" cy="{cy}" r="{radio:.1f}" class="burbuja nivel-{nivel_redondeado(nivel)}" '
+                     f'onclick="{accion("candidatura", c["candidatura_id"])}">'
+                     f'<title>{c["candidatura"]} en {etiqueta(cat.PLATAFORMAS, pl)}: {len(grupo)} discursos, '
+                     f'nivel típico {num(nivel)}</title></circle>'
+                     f'<text x="{cx + radio + 4}" y="{cy + 4}" class="t-eje">{len(grupo)}</text>')
+    return ui.HTML(f'<svg viewBox="0 0 {ancho} {alto}" class="matriz-burbujas" style="max-width: {ancho}px" '
+                   f'role="img" aria-label="Discursos por candidatura y plataforma">{"".join(p)}</svg>')
+
+
+def vista_donde(r):
+    return ui.TagList(
+        ui.tags.h2("Por plataforma"),
+        ui.tags.p("El largo de cada barra es el número de discursos; sus tramos, cuántos discursos alcanzan cada "
+                  "nivel como máximo. Debajo, de qué candidaturas vienen.", class_="nota-grafico antes"),
+        barras_niveles(ind.agrupar(r["discursos"], "plataforma"), cat.PLATAFORMAS),
+        ui.tags.h2("Por tipo de intervención"),
+        barras_niveles(ind.agrupar(r["discursos"], "tipo_intervencion"), cat.TIPOS_INTERVENCION),
+        leyenda_niveles("Nivel más alto del discurso en las cuatro dimensiones:"),
+        ui.tags.h2("Candidaturas y plataformas"),
+        ui.tags.p("El tamaño del círculo es el número de discursos de la candidatura en esa plataforma, y su tono, "
+                  "el nivel típico de esos discursos.", class_="nota-grafico antes"),
+        ui.tags.div(matriz_burbujas(r), class_="desplazable"),
+        leyenda_niveles("Tono según el nivel típico redondeado:", episodios=False),
+    )
+
+
+# Episodios y ejemplos
+
+def ejemplo(d):
+    """Un discurso con su perfil y la cita de la dimensión con mayor puntuación."""
+    dims = ind.citas_por_dimension(d["codificacion_id"])
+    principal = max(ind.DIMS, key=lambda k: (d["puntajes"][k], -ind.DIMS.index(k)))
+    entrada = dims.get(principal) or {}
+    cita = (entrada.get("citas") or [None])[0]
+    if cita is None:  # si esa dimensión no tiene cita, la primera disponible
+        cita = next((x["citas"][0] for x in dims.values() if x["citas"]), None)
+    perfil = ui.tags.span(*[ui.tags.span(str(d["puntajes"][k]), class_=f"mini nivel-{d['puntajes'][k]}",
+                                         title=f"{NOMBRE_DIM[k]}: {d['puntajes'][k]}") for k in ind.DIMS],
+                          class_="perfil-mini")
+    return ui.tags.article(
+        ui.tags.div(
+            ui.tags.p(ui.tags.strong(d["candidatura"]), f" · {fecha(d.get('fecha'))} · "
+                      f"{etiqueta(cat.PLATAFORMAS, d.get('plataforma'))} · "
+                      f"{etiqueta(cat.TIPOS_INTERVENCION, d.get('tipo_intervencion')).lower()}", class_="ejemplo-datos"),
+            ui.tags.p(perfil, f" Intensidad {num(d['intensidad'])}. Dimensión más alta: {NOMBRE_DIM[principal]} "
+                      f"({d['puntajes'][principal]}).", class_="sub"),
+            ui.tags.blockquote(((f"[{cita['minuto']}] " if cita.get("minuto") else "") + cita["texto"]),
+                               class_="cita-ejemplo") if cita else None,
+            ui.tags.p(entrada.get("justificacion"), class_="ejemplo-justificacion") if entrada.get("justificacion") else None,
+        ),
+        ui.tags.button(f"Ver ficha {d['codigo']}", type="button", class_="btn-tabla", onclick=accion("ficha", d["id"])),
+        class_="ejemplo",
+    )
+
+
+def vista_episodios(r):
+    graves = sorted((d for d in r["discursos"] if d["grave"]), key=lambda d: (-d["maximo"], -d["intensidad"]))
+    otros = sorted((d for d in r["discursos"] if not d["grave"] and d["intensidad"] > 0),
+                   key=lambda d: -d["intensidad"])[:6]
+    return ui.TagList(
+        ui.tags.h2("Episodios graves"),
+        ui.tags.p("Discursos con alguna dimensión en 3 o 4, con la cita que sustenta la puntuación más alta.",
+                  class_="nota-grafico antes"),
+        ui.TagList(*[ejemplo(d) for d in graves]) if graves else ui.tags.p(
+            "Ningún discurso analizado alcanza el nivel 3 o 4 en alguna dimensión.", class_="resultado-vacio"),
+        ui.tags.h2("Discursos de mayor intensidad"),
+        ui.tags.p("Los discursos con más intensidad entre los que no son episodios graves.", class_="nota-grafico antes"),
+        ui.TagList(*[ejemplo(d) for d in otros]) if otros else ui.tags.p(
+            "No hay otros discursos con evidencia en alguna dimensión.", class_="resultado-vacio"),
+    )
+
+
+# Cobertura
+
+def columnas_meses(discursos, ancho=880, alto=180):
+    """Número de discursos analizados por mes, con su fecha de publicación."""
+    meses = ind.agrupar([d for d in discursos if d.get("fecha")], "fecha")
+    conteo = {}
+    for f, lista in meses.items():
+        conteo[(f.year, f.month)] = conteo.get((f.year, f.month), 0) + len(lista)
+    if not conteo:
+        return None
+    desde, hasta = ventana(discursos)
+    todos = []
+    mes = desde
+    while mes <= hasta:
+        todos.append((mes.year, mes.month))
+        mes = _fin_mes(mes) + timedelta(days=1)
+    izq, abajo, arriba = 10, 26, 18
+    ancho_col = (ancho - izq * 2) / len(todos)
+    maximo = max(conteo.values())
+    p = []
+    for i, (a, m) in enumerate(todos):
+        n = conteo.get((a, m), 0)
+        x0 = izq + i * ancho_col
+        h = (alto - abajo - arriba) * n / maximo
+        p.append(f'<text x="{x0 + ancho_col / 2}" y="{alto - 8}" class="t-eje" text-anchor="middle">'
+                 f'{MESES[m - 1]} {a}</text>')
+        if n:
+            p.append(f'<rect x="{x0 + 6}" y="{alto - abajo - h}" width="{ancho_col - 12}" height="{h}" '
+                     f'class="columna-volumen"><title>{MESES[m - 1]} {a}: {n} discursos</title></rect>'
+                     f'<text x="{x0 + ancho_col / 2}" y="{alto - abajo - h - 5}" class="t-eje" '
+                     f'text-anchor="middle">{n}</text>')
+    p.append(f'<line x1="{izq}" y1="{alto - abajo}" x2="{ancho - izq}" y2="{alto - abajo}" class="t-guia"/>')
+    return ui.HTML(f'<svg viewBox="0 0 {ancho} {alto}" class="grafico-tiempo" role="img" '
+                   f'aria-label="Discursos analizados por mes">{"".join(p)}</svg>')
+
+
+def tabla_cobertura(r):
+    maximo = max((c["n"] for c in r["candidaturas"]), default=1)
+    filas = []
+    for c in r["candidaturas"]:
+        cob = ind.cobertura(c["discursos"])
+        material = ind.agrupar(c["discursos"], "material")
+        texto_lista = lambda contador, catalogo: ", ".join(
+            f"{etiqueta(catalogo, k)} ({v})" for k, v in contador.most_common())
+        filas.append(ui.tags.tr(
+            ui.tags.th(ui.tags.button(c["candidatura"], type="button", class_="nombre-candidatura",
+                                      onclick=accion("candidatura", c["candidatura_id"]))),
+            ui.tags.td(ui.tags.div(ui.tags.span(class_="barra-volumen", style=f"width: {100 * c['n'] / maximo:.1f}%"),
+                                   ui.tags.span(str(c["n"]), class_="barra-volumen-n"), class_="celda-volumen")),
+            ui.tags.td(f"{fecha(cob['desde'])} a {fecha(cob['hasta'])}" if cob["desde"] else ""),
+            ui.tags.td(texto_lista(cob["plataformas"], cat.PLATAFORMAS)),
+            ui.tags.td(texto_lista(cob["tipos"], cat.TIPOS_INTERVENCION)),
+            ui.tags.td(", ".join(f"{etiqueta(cat.MATERIAL, k)} ({len(v)})" for k, v in material.items())),
+        ))
+    return ui.tags.table(
+        ui.tags.thead(ui.tags.tr(ui.tags.th("Candidatura"), ui.tags.th("Discursos"), ui.tags.th("Periodo"),
+                                 ui.tags.th("Plataformas"), ui.tags.th("Tipos de intervención"),
+                                 ui.tags.th("Material analizado"))),
+        ui.tags.tbody(*filas),
+        class_="tabla-barometro tabla-cobertura",
+    )
+
+
+def vista_cobertura(r):
+    return ui.TagList(
+        frase_cobertura(r["cobertura"]),
+        ui.tags.h2("Discursos por candidatura"),
+        ui.tags.p("Con qué discursos se calcula cada indicador. Toda comparación entre candidaturas debe leerse "
+                  "junto a esta tabla.", class_="nota-grafico antes"),
+        ui.tags.div(tabla_cobertura(r), class_="desplazable"),
+        ui.tags.h2("Discursos analizados por mes"),
+        columnas_meses(r["discursos"]),
+    )
+
+
 # Página ------------------------------------------------------------------------
 
 def _opciones(catalogo, texto_todas):
@@ -530,8 +898,9 @@ def vacio():
 
 
 def server(input, output, session):
-    vista = reactive.value(("panorama", 0))
-    anterior = reactive.value(("panorama", 0))
+    # Vista actual: ("seccion", clave), ("candidatura", id) o ("ficha", id). "Volver" usa el historial.
+    vista = reactive.value(("seccion", "panorama"))
+    historial = reactive.value([])
 
     @reactive.poll(lambda: ind.firma_datos() if PANEL_ACTIVO else None, 15)
     def firma():
@@ -541,22 +910,39 @@ def server(input, output, session):
     @reactive.event(input.bar_ir)
     def _ir():
         destino = input.bar_ir()
-        if destino["vista"] == "volver":
-            vista.set(anterior())
+        tipo, ident = destino["vista"], destino["id"]
+        if tipo == "volver":
+            pila = list(historial())
+            vista.set(pila.pop() if pila else ("seccion", "panorama"))
+            historial.set(pila)
             return
-        if destino["vista"] == "ficha":
-            anterior.set(vista())
-        vista.set((destino["vista"], int(destino["id"])))
+        if tipo == "seccion":
+            historial.set([])
+            vista.set(("seccion", ident))
+            return
+        historial.set(historial() + [vista()])
+        vista.set((tipo, int(ident)))
 
     @reactive.effect
     @reactive.event(input.bar_metodologia)
     def _metodologia():
         ui.update_navset("navegacion", selected="metodologia")
 
-    def filtros_actuales():
-        return (input.bar_etapa() if "bar_etapa" in input else "") or "", \
-               (input.bar_plataforma() if "bar_plataforma" in input else "") or "", \
-               (input.bar_tipo() if "bar_tipo" in input else "") or ""
+    def leer(nombre, defecto=""):
+        return (input[nombre]() if nombre in input else defecto) or defecto
+
+    def elecciones_con_datos(f):
+        discursos, _, _ = datos_base(f)
+        con_datos = {d["eleccion_id"] for d in discursos}
+        from nucleo import base_datos as bd
+        return [e for e in bd.elecciones_activas() if e["id"] in con_datos]
+
+    def filtros_actuales(f):
+        elecciones = elecciones_con_datos(f)
+        eleccion = leer("bar_eleccion")
+        eleccion = int(eleccion) if eleccion else (elecciones[0]["id"] if elecciones else None)
+        return (eleccion, bool(leer("bar_segunda", False)), leer("bar_etapa"), leer("bar_plataforma"),
+                leer("bar_tipo"))
 
     @render.ui
     def bar_filtros():
@@ -566,28 +952,45 @@ def server(input, output, session):
         discursos, _, _ = datos_base(f)
         if not discursos:
             return None
+        elecciones = elecciones_con_datos(f)
         presentes = lambda campo, catalogo: {k: v for k, v in catalogo.items()
                                              if any(d.get(campo) == k for d in discursos)}
         with reactive.isolate():
-            etapa, plataforma, tipo = filtros_actuales()
-            ajuste = input.bar_ajuste() if "bar_ajuste" in input else False
+            eleccion, segunda, etapa, plataforma, tipo = filtros_actuales(f)
+        selector_eleccion = (
+            ui.input_select("bar_eleccion", "Elección", {str(e["id"]): e["nombre"] for e in elecciones},
+                            selected=str(eleccion))
+            if len(elecciones) > 1 else None
+        )
         return ui.tags.div(
-            ui.input_select("bar_etapa", "Etapa", _opciones(presentes("etapa", cat.ETAPAS), "Todas"), selected=etapa),
-            ui.input_select("bar_plataforma", "Plataforma",
-                            _opciones(presentes("plataforma", cat.PLATAFORMAS), "Todas"), selected=plataforma),
-            ui.input_select("bar_tipo", "Tipo de intervención",
-                            _opciones(presentes("tipo_intervencion", cat.TIPOS_INTERVENCION), "Todos"), selected=tipo),
-            ui.input_switch("bar_ajuste", "Ajustar por tipo de intervención", value=ajuste),
+            ui.tags.div(
+                selector_eleccion,
+                ui.input_select("bar_etapa", "Etapa", _opciones(presentes("etapa", cat.ETAPAS), "Todas"),
+                                selected=etapa),
+                ui.input_select("bar_plataforma", "Plataforma",
+                                _opciones(presentes("plataforma", cat.PLATAFORMAS), "Todas"), selected=plataforma),
+                ui.input_select("bar_tipo", "Tipo de intervención",
+                                _opciones(presentes("tipo_intervencion", cat.TIPOS_INTERVENCION), "Todos"),
+                                selected=tipo),
+                class_="filtros-fila",
+            ),
+            ui.input_switch("bar_segunda", "Solo candidaturas que pasaron a segunda vuelta", value=segunda,
+                            width="100%"),
             class_="filtros-barometro",
         )
+
+    def resultados_actuales():
+        f = firma()
+        r = dict(resultados(f, *filtros_actuales(f)))
+        r["firma"] = f
+        return r
 
     @render.ui
     def bar_contenido():
         f = firma()
         if f is None:
             return vacio()
-        r = dict(resultados(f, *filtros_actuales()))
-        r["firma"] = f
+        r = resultados_actuales()
         if not r["discursos"]:
             discursos, _, _ = datos_base(f)
             return vacio() if not discursos else ui.tags.p(
@@ -598,5 +1001,52 @@ def server(input, output, session):
             return ui.TagList(vista_candidatura(r, ident), subir)
         if tipo_vista == "ficha":
             return ui.TagList(vista_ficha(r, ident), subir)
-        ajuste = input.bar_ajuste() if "bar_ajuste" in input else False
-        return vista_panorama(r, ajuste)
+        seccion = ident if ident in dict(SECCIONES) else "panorama"
+        if seccion == "panorama":
+            ajuste = bool(leer("bar_ajuste", False))
+            interruptor = ui.input_switch("bar_ajuste", "Ajustar el nivel típico por tipo de intervención",
+                                          value=ajuste, width="100%")
+            contenido = vista_panorama(r, ajuste, interruptor)
+        elif seccion == "comparar":
+            with reactive.isolate():
+                ids = [c["candidatura_id"] for c in r["candidaturas"]]
+                elegidas = [x for x in (leer("bar_comparar_sel", ()) or ()) if int(x) in ids]
+            if not elegidas:
+                elegidas = [str(i) for i in ids[:4]]
+            seleccion = ui.input_selectize(
+                "bar_comparar_sel", "Candidaturas que se comparan (hasta cuatro)",
+                {str(c["candidatura_id"]): c["candidatura"] for c in r["candidaturas"]},
+                selected=elegidas, multiple=True, options={"maxItems": 4, "plugins": ["remove_button"]},
+                width="100%",
+            )
+            contenido = vista_comparar(r, seleccion)
+        elif seccion == "donde":
+            contenido = vista_donde(r)
+        elif seccion == "episodios":
+            contenido = vista_episodios(r)
+        else:
+            contenido = vista_cobertura(r)
+        return ui.TagList(menu_secciones(seccion), contenido)
+
+    @render.ui
+    def bar_comparar():
+        if firma() is None:
+            return None
+        r = resultados_actuales()
+        ids = [int(x) for x in (leer("bar_comparar_sel", ()) or ())]
+        if not ids:
+            ids = [c["candidatura_id"] for c in r["candidaturas"][:4]]
+        elegidas = [c for c in r["candidaturas"] if c["candidatura_id"] in ids][:4]
+        if not elegidas:
+            return ui.tags.p("Elija al menos una candidatura.", class_="ayuda")
+        series = [(c["candidatura"], COLORES[i], c["discursos"]) for i, c in enumerate(elegidas)]
+        desde, hasta = ventana([d for c in elegidas for d in c["discursos"]])
+        return ui.TagList(
+            leyenda_series(series),
+            ui.tags.h3("Nivel típico por mes", class_="titulo-grafico"),
+            grafico_lineas(series, desde, hasta),
+            ui.tags.p("Cada punto es el nivel típico de la candidatura en ese mes. Las líneas verticales marcan las "
+                      "jornadas electorales.", class_="nota-grafico"),
+            ui.tags.h3("Nivel típico por etapa electoral", class_="titulo-grafico"),
+            grafico_etapas(series),
+        )
