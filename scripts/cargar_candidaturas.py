@@ -5,7 +5,7 @@ Formato-archivos-basicos.pdf). Puede leer además los archivos de segunda
 vuelta, para marcar qué candidaturas pasaron a esa vuelta. No carga la cédula.
 
 Uso (desde la carpeta plataforma):
-    python scripts/cargar_candidaturas.py --eleccion "Presidencial 2026" --tipo Presidencial --anio 2026 \
+    python scripts/cargar_candidaturas.py --eleccion "Presidenciales 2026" --tipo Presidencial --anio 2026 \
         --carpeta "<ruta a archivos básicos de primera vuelta>" \
         --carpeta-segunda "<ruta a archivos básicos de segunda vuelta>"
 

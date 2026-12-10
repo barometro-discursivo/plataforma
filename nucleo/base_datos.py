@@ -9,7 +9,7 @@ definida, se usa la base local `datos_locales/barometro.db`, que no se sube
 al repositorio.
 
 Estructura:
-    elecciones      cada elección (por ahora, Presidencial 2026)
+    elecciones      cada elección (por ahora, Presidenciales 2026)
     candidaturas    candidaturas de cada elección, cargadas desde la Registraduría
     usuarios        personas que registran y codifican
     discursos       ficha de registro de cada discurso

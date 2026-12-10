@@ -242,8 +242,6 @@ def nota_gravedad(r):
 
 
 def frase_cobertura(cob, con_candidaturas=True):
-    plataformas = ", ".join(f"{etiqueta(cat.PLATAFORMAS, k)} ({v})" for k, v in cob["plataformas"].most_common())
-    tipos = ", ".join(f"{etiqueta(cat.TIPOS_INTERVENCION, k).lower()} ({v})" for k, v in cob["tipos"].most_common())
     periodo = (f"entre el {fecha(cob['desde'])} y el {fecha(cob['hasta'])}" if cob["desde"] else "sin fechas")
     return ui.tags.div(
         ui.tags.p(
@@ -253,7 +251,6 @@ def frase_cobertura(cob, con_candidaturas=True):
             f", publicado{'s' if cob['n'] != 1 else ''} {periodo}.",
             class_="cobertura-principal",
         ),
-        ui.tags.p(f"Plataformas: {plataformas}. Tipos de intervención: {tipos}.", class_="cobertura-detalle"),
         class_="cobertura",
     )
 
@@ -660,25 +657,28 @@ def vista_comparar(r, seleccion_ui):
 # Plataformas y formatos
 
 def barras_niveles(grupos, catalogo):
-    """Una barra por grupo: su largo es el número de discursos y sus tramos, cuántos hay en cada nivel."""
-    maximo = max((len(v) for v in grupos.values()), default=1)
+    """Una barra por grupo, siempre del mismo largo: sus tramos son la proporción de discursos según su nivel
+    máximo. Se ordena de mayor a menor nivel típico."""
+    resumenes = [(clave, ind.resumen_grupo(lista)) for clave, lista in grupos.items()]
+    resumenes.sort(key=lambda kv: (-(kv[1]["nivel"] or 0), -kv[1]["n"], etiqueta(catalogo, kv[0])))
     filas = []
-    for clave, lista in sorted(grupos.items(), key=lambda kv: (-len(kv[1]), etiqueta(catalogo, kv[0]))):
-        res = ind.resumen_grupo(lista)
-        tramos = [ui.tags.span(str(cuenta), class_=f"segmento nivel-{k}",
+    for clave, res in resumenes:
+        tramos = [ui.tags.span(pct(cuenta / res["n"]) if cuenta / res["n"] >= 0.08 else "",
+                               class_=f"segmento nivel-{k}",
                                style=f"width: {100 * cuenta / res['n']:.2f}%",
-                               title=f"Nivel máximo {k}: {cuenta} discursos")
+                               title=f"Nivel máximo {k}: {cuenta} de {res['n']} discursos ({pct(cuenta / res['n'])})")
                   for k, cuenta in enumerate(res["por_nivel"]) if cuenta]
         quienes = ", ".join(f"{nombre} ({n})" for nombre, n in res["candidaturas"].most_common())
         filas.append(ui.tags.div(
             ui.tags.div(etiqueta(catalogo, clave), class_="barra-nombre"),
             ui.tags.div(
-                ui.tags.div(*tramos, class_="distribucion", style=f"width: {max(100 * res['n'] / maximo, 8):.2f}%"),
+                ui.tags.div(*tramos, class_="distribucion distribucion-completa"),
                 ui.tags.div(f"Discursos de: {quienes}", class_="sub"),
                 class_="barra-cuerpo",
             ),
-            ui.tags.div(ui.tags.strong(str(res["n"])), " discurso" + ("s" if res["n"] != 1 else ""), ui.tags.br(),
-                        ui.tags.span(f"nivel típico {num(res['nivel'])} · {res['graves']} graves", class_="sub"),
+            ui.tags.div(ui.tags.span("Nivel típico ", class_="sub"), ui.tags.strong(num(res["nivel"])), ui.tags.br(),
+                        ui.tags.span(f"{res['graves']} graves · {res['n']} discurso" + ("s" if res["n"] != 1 else ""),
+                                     class_="sub"),
                         class_="barra-cifras"),
             class_="fila-barra",
         ))
@@ -720,12 +720,13 @@ def matriz_plataformas(r):
 def vista_donde(r):
     return ui.TagList(
         ui.tags.h2("Por plataforma"),
-        ui.tags.p("El largo de cada barra es el número de discursos; sus tramos, cuántos discursos alcanzan cada "
-                  "nivel como máximo. Debajo, de qué candidaturas vienen.", class_="nota-grafico antes"),
+        ui.tags.p("Cada barra reparte los discursos según el nivel más alto que alcanzan en las cuatro dimensiones. "
+                  "Las filas van de mayor a menor nivel típico. Debajo, de qué candidaturas vienen.",
+                  class_="nota-grafico antes"),
+        leyenda_niveles("Nivel más alto del discurso en las cuatro dimensiones:"),
         barras_niveles(ind.agrupar(r["discursos"], "plataforma"), cat.PLATAFORMAS),
         ui.tags.h2("Por tipo de intervención"),
         barras_niveles(ind.agrupar(r["discursos"], "tipo_intervencion"), cat.TIPOS_INTERVENCION),
-        leyenda_niveles("Nivel más alto del discurso en las cuatro dimensiones:"),
         ui.tags.h2("Candidaturas y plataformas"),
         ui.tags.p("Cada casilla muestra el nivel típico de los discursos de la candidatura en esa plataforma y "
                   "cuántos son. Las casillas en blanco indican que no hay discursos analizados.",
@@ -955,11 +956,9 @@ def server(input, output, session):
                                              if any(d.get(campo) == k for d in discursos)}
         with reactive.isolate():
             eleccion, segunda, etapa, plataforma, tipo = filtros_actuales(f)
-        selector_eleccion = (
-            ui.input_select("bar_eleccion", "Elección", {str(e["id"]): e["nombre"] for e in elecciones},
-                            selected=str(eleccion))
-            if len(elecciones) > 1 else None
-        )
+        selector_eleccion = ui.input_select("bar_eleccion", "Elección",
+                                            {str(e["id"]): e["nombre"] for e in elecciones},
+                                            selected=str(eleccion))
         return ui.tags.div(
             ui.tags.div(
                 selector_eleccion,
